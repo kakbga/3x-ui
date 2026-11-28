@@ -765,7 +765,7 @@ update_x-ui() {
 
     config_after_update
 
-    echo -e "${green}x-ui ${tag_version}${plain} updating finished, it is running now..."
+    echo -e "${green}x-ui ${tag_version}${plain} 更新完成，现已运行…"
     echo -e ""
     echo -e "┌───────────────────────────────────────────────────────┐
 │  ${blue}x-ui 命令行管理命令：${plain}              │

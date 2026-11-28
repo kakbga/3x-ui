@@ -2292,7 +2292,7 @@ iplimit_main() {
                 iplimit_main
                 return
             fi
-            read -rp "Please enter new Ban Duration in Minutes [default 30]: " NUM
+            read -rp "请输入新的封禁时长（分钟，默认 30）：" NUM
             if [[ $NUM =~ ^[0-9]+$ ]]; then
                 create_iplimit_jails "$NUM" && fail2ban-client reload 3x-ipl
             else
@@ -2629,9 +2629,9 @@ remove_iplimit_jail() {
 }
 
 remove_iplimit() {
-    echo -e "${green}\t1.${plain} Only remove IP Limit configurations"
-    echo -e "${green}\t2.${plain} Uninstall Fail2ban and IP Limit"
-    echo -e "${green}\t0.${plain} Back to Main Menu"
+    echo -e "${green}\t1.${plain} 仅移除 IP 限制配置"
+    echo -e "${green}\t2.${plain} 卸载 Fail2ban 和 IP 限制"
+    echo -e "${green}\t0.${plain} 返回主菜单"
     local num uninstall_package=false
     read -rp "Choose an option (a running panel will restart to apply the change): " num
     case "$num" in
