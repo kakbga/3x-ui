@@ -245,7 +245,7 @@ jobs:
             git
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-sqlite3
-            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-pkg-config
 
       - name: Build 3X-UI for Windows (CGO)
         shell: msys2 {0}
