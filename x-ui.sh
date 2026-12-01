@@ -601,7 +601,7 @@ set_port() {
             before_show_menu
             return
         fi
-        echo -e "The port is set, Please restart the panel now, and use the new port ${green}${port}${plain} to access web panel"
+        echo -e "端口已设置，请重启面板，然后使用新端口 ${green}${port}${plain} 访问面板。"
         confirm_restart
     fi
 }
@@ -3045,7 +3045,7 @@ SSH_port_forwarding() {
             cleared=$(${xui_folder}/x-ui setting -listenIP 0.0.0.0 2>&1)
             # Listening on every address is refused when an inbound holds the panel's port on one.
             if grep -Fxq "listen 0.0.0.0 set successfully" <<< "${cleared}"; then
-                echo -e "${green}Listen IP has been cleared.${plain}"
+                echo -e "${green}监听 IP 已清除。${plain}"
                 restart
             else
                 echo "${cleared}"
@@ -3848,45 +3848,44 @@ show_usage() {
 
 show_menu() {
     echo -e "
-╔────────────────────────────────────────────────╗
-│  ${green}3X-UI Panel Management Script${plain}                │
-│  ${green}0.${plain} Exit Script                               │
-│────────────────────────────────────────────────│
-│  ${green}1.${plain} Install                                   │
-│  ${green}2.${plain} Update                                    │
-│  ${green}3.${plain} Update to Dev Channel (latest commit)     │
-│  ${green}4.${plain} Update Menu                               │
-│  ${green}5.${plain} Legacy Version                            │
-│  ${green}6.${plain} Uninstall                                 │
-│────────────────────────────────────────────────│
-│  ${green}7.${plain} Reset Username & Password                 │
-│  ${green}8.${plain} Reset Web Base Path                       │
-│  ${green}9.${plain} Reset Settings                            │
-│  ${green}10.${plain} Change Port                              │
-│  ${green}11.${plain} View Current Settings                    │
-│────────────────────────────────────────────────│
-│  ${green}12.${plain} Start                                    │
-│  ${green}13.${plain} Stop                                     │
-│  ${green}14.${plain} Restart                                  │
-|  ${green}15.${plain} Restart Xray                             │
-│  ${green}16.${plain} Check Status                             │
-│  ${green}17.${plain} Logs Management                          │
-│────────────────────────────────────────────────│
-│  ${green}18.${plain} Enable Autostart                         │
-│  ${green}19.${plain} Disable Autostart                        │
-│────────────────────────────────────────────────│
-│  ${green}20.${plain} SSL Certificate Management               │
-│  ${green}21.${plain} Cloudflare SSL Certificate               │
-│  ${green}22.${plain} IP Limit Management                      │
-│  ${green}23.${plain} Firewall Management                      │
-│  ${green}24.${plain} SSH Port Forwarding Management           │
-│  ${green}25.${plain} PostgreSQL Management                    │
-│────────────────────────────────────────────────│
-│  ${green}26.${plain} Enable BBR                               │
-│  ${green}27.${plain} Update Geo Files                         │
-│  ${green}28.${plain} Speedtest by Ookla                       │
-│  ${green}29.${plain} Librespeed                               │
-╚────────────────────────────────────────────────╝
+${green}3X-UI 面板管理脚本${plain}
+════════════════════════════════════
+${green}0.${plain} 退出脚本
+${green}1.${plain} 安装
+${green}2.${plain} 更新
+${green}3.${plain} 更新到开发版（最新提交）
+${green}4.${plain} 更新菜单
+${green}5.${plain} 旧版本
+${green}6.${plain} 卸载
+────────────────────────────────────
+${green}7.${plain} 重置用户名和密码
+${green}8.${plain} 重置面板访问路径
+${green}9.${plain} 重置设置
+${green}10.${plain} 修改端口
+${green}11.${plain} 查看当前设置
+────────────────────────────────────
+${green}12.${plain} 启动
+${green}13.${plain} 停止
+${green}14.${plain} 重启
+${green}15.${plain} 重启 Xray
+${green}16.${plain} 查看运行状态
+${green}17.${plain} 日志管理
+────────────────────────────────────
+${green}18.${plain} 启用开机自启
+${green}19.${plain} 禁用开机自启
+────────────────────────────────────
+${green}20.${plain} SSL 证书管理
+${green}21.${plain} Cloudflare SSL 证书
+${green}22.${plain} IP 限制管理
+${green}23.${plain} 防火墙管理
+${green}24.${plain} SSH 端口转发管理
+${green}25.${plain} PostgreSQL 管理
+────────────────────────────────────
+${green}26.${plain} 启用 BBR
+${green}27.${plain} 更新 Geo 数据文件
+${green}28.${plain} Ookla 网络测速
+${green}29.${plain} Librespeed
+════════════════════════════════════
 "
     show_status
     echo && read -rp "Please enter your selection [0-29]: " num
