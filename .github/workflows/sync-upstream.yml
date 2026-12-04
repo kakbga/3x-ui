@@ -1,0 +1,120 @@
+name: Sync upstream repository
+
+on:
+  workflow_dispatch:
+#  schedule:
+#    - cron: "0 0 * * *"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 获取自己的 Fork 仓库
+      - name: Check out fork
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.PUSH_TOKEN }}
+
+      # 2. 合并官方上游 main 分支
+      - name: Merge upstream main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/MHSanaei/3x-ui.git
+          git fetch upstream main
+
+          git merge --no-edit -X theirs upstream/main
+
+      # 3. 只做必要定制：仓库地址/发布通道 + 移除赞助 UI。
+      #    官方 install.sh / update.sh 保持英文原版，绝不翻译其消息与提示。
+      - name: Reapply fork customizations
+        run: python3 tools/apply-local-overrides.py
+
+      # 4. 仅汉化 x-ui.sh 的菜单显示块（show_menu 内的 echo 块）。
+      #    官方脚本中的提示、报错、控制流一律保持英文，Go 回归测试依赖它们。
+      - name: Localize the x-ui.sh menu display block
+        run: python3 tools/localize-shell-scripts.py . .
+
+      # 5. 校验脚本契约：官方脚本不得出现中文、必需英文锚点必须存在、
+      #    中文包装脚本必须就位。违反时立即失败，不推送。
+      - name: Verify shell-script contract
+        run: python3 tools/verify-shell-scripts.py
+
+      # 6. 语法与 shellcheck（口径与 ci.yml 的 shell-lint 一致）。
+      - name: Bash syntax check
+        run: |
+          bash -n install.sh
+          bash -n update.sh
+          bash -n x-ui.sh
+          bash -n install-cn.sh
+          bash -n x-ui-cn.sh
+          bash scripts/sync-ip-ssl-helpers.sh --check
+
+      - name: Ensure shellcheck is available
+        run: |
+          if ! command -v shellcheck > /dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y shellcheck
+          fi
+
+      - name: Shellcheck
+        run: |
+          shellcheck --severity=error install.sh update.sh x-ui.sh
+          shellcheck --severity=style install-cn.sh x-ui-cn.sh
+          shellcheck --severity=style -e SC1091 scripts/lib/ip-ssl.sh scripts/sync-ip-ssl-helpers.sh scripts/test/ip-ssl-*.sh
+
+      # 7. 跑仓库根目录的回归测试（就是 CI 里会跑的那一批：脚本抽取测试、
+      #    菜单/安装器回归、API Token 等），确保推送后 go test ./... 不会失败。
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Stub internal/web/dist for go:embed
+        run: mkdir -p internal/web/dist && touch internal/web/dist/.gitkeep
+
+      - name: Root package regressions
+        run: go test -count=1 .
+
+      # 8. 检查变化、提交并推送到自己的 main
+      - name: Commit and push updated fork
+        id: commit
+        run: |
+          git add -A
+
+          # 如果定制脚本产生了文件修改，先提交
+          if ! git diff --cached --quiet; then
+            git diff --cached --stat
+            git commit -m "Sync upstream main with Chinese customizations"
+          fi
+
+          # 检查本地是否有尚未推送到 origin/main 的提交
+          if [ "$(git rev-list --count origin/main..HEAD)" -gt 0 ]; then
+            git push origin HEAD:main
+
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "Successfully pushed updates to main."
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No upstream or customization changes to publish."
+          fi
+
+      # 9. 有新提交时，触发自己 Fork 的 Release
+      - name: Build and publish this fork's rolling release
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+        run: |
+          gh workflow run release.yml --ref main --repo kakbga/3x-ui
