@@ -13,8 +13,8 @@ Each copy is produced from the current English source plus a line-level
 English -> Chinese dictionary derived from the fork's v1.1.0 translation and
 its exact upstream base commit:
 
-    tools/install-cn-lines.tsv
-    tools/x-ui-cn-lines.tsv
+    tools/install-cn-lines.json
+    tools/x-ui-cn-lines.json
 
 On top of that the generator:
 
@@ -39,6 +39,7 @@ SOURCE_DIR defaults to the current directory, OUTPUT_DIR to SOURCE_DIR.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import unicodedata
@@ -47,8 +48,8 @@ from pathlib import Path
 
 # (source, output, dictionary, generated kind)
 TARGETS = (
-    ("x-ui.sh", "x-ui-cn.sh", "x-ui-cn-lines.tsv", "xui"),
-    ("install.sh", "install-cn.sh", "install-cn-lines.tsv", "install"),
+    ("x-ui.sh", "x-ui-cn.sh", "x-ui-cn-lines.json", "xui"),
+    ("install.sh", "install-cn.sh", "install-cn-lines.json", "install"),
 )
 
 HEADER_MARKER = "XUI_CN_GENERATED"
@@ -200,28 +201,6 @@ EXTRA_TRANSLATIONS = (
         "无法用 ${XUI_ACME_EMAIL} 注册 Let's Encrypt，继续安装（不带邮箱）。",
     ),
     ("Please use a newer version (at least v1.0.0).", "请使用较新版本（至少 v1.0.0）。"),
-    (
-        "This release does not support the persistent IP Limit setup policy. Skipping automatic setup.",
-        "此版本不支持持久化 IP 限制策略，跳过自动配置。",
-    ),
-    (
-        "Fail2ban setup did not finish. Use the IP Limit menu to check its configuration.",
-        "Fail2ban 配置未完成，请到「IP 限制」菜单检查配置。",
-    ),
-    (
-        "Failed to fetch x-ui version, it may be due to GitHub API restrictions, please try it later",
-        "获取 x-ui 版本失败，可能是 GitHub API 限制，请稍后重试。",
-    ),
-    (
-        "ERROR: Database migration failed; stopping installation.",
-        "错误：数据库迁移失败，正在停止安装。",
-    ),
-    ("FDeghy (geoip_IR.dat, geosite_IR.dat)", "FDeghy（geoip_IR.dat、geosite_IR.dat）"),
-    ("Port $port is already in use. Choose another panel port.", "端口 $port 已被占用，请换一个面板端口。"),
-    (
-        "# Added by 3x-ui: allow password logins for the panel database.",
-        "# 由 3x-ui 添加：允许面板数据库使用密码登录。",
-    ),
     # Interactive prompts of the embedded IP-certificate helper. These strings
     # carry shell-escaped \n, so the fragments are raw strings.
     (r"Detecting public IPv6 addresses...\n", r"正在检测公网 IPv6 地址…\n"),
@@ -497,21 +476,6 @@ def add_header(text: str, output: str) -> str:
 
 
 def remaining_english_display_lines(text: str) -> list[str]:
-    """Report user-facing English left in the copy (commands/URLs are skipped)."""
-    command_prefixes = (
-        "ssh ",
-        "scp ",
-        "http://",
-        "https://",
-        "docker ",
-        "bash ",
-        "curl ",
-        "wget ",
-        "psql ",
-        "PGPASSWORD=",
-        "systemctl ",
-        "journalctl ",
-    )
     leftovers: list[str] = []
     for line in text.splitlines():
         if CJK_RE.search(line):
@@ -522,33 +486,16 @@ def remaining_english_display_lines(text: str) -> list[str]:
         if not re.search(r'(echo -e "|read -rp "|printf ")', line):
             continue
         quoted = re.search("[\"']([^\"']{4,})[\"']", line)
-        if not quoted:
-            continue
-        content = ANSI_VAR_RE.sub("", quoted.group(1)).strip()
-        if not content or content.startswith("$") or content.startswith(command_prefixes):
-            continue
-        if re.fullmatch(r"[%s\s'\"]*", content) or "$*" in line or "__prompt" in line:
-            continue
-        if re.search(r"<[^>]+>", content):
-            continue
-        if re.search(r"[A-Za-z]{4,}", content):
+        if quoted and re.search(r"[A-Za-z]{3,}", ANSI_VAR_RE.sub("", quoted.group(1))):
             leftovers.append(stripped)
     return leftovers
 
 
 def load_dictionary(path: Path) -> dict[str, str]:
-    """Load a two-column TSV: English line <TAB> Chinese line."""
-    pairs: dict[str, str] = {}
-    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
-        if not line:
-            continue
-        english, separator, chinese = line.partition("\t")
-        if not separator:
-            raise RuntimeError(f"{path}:{number}: missing tab between English and Chinese")
-        pairs[english] = chinese
-    if not pairs:
-        raise RuntimeError(f"{path} is empty")
-    return pairs
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not data:
+        raise RuntimeError(f"{path} is not a non-empty JSON object")
+    return data
 
 
 def generate(
