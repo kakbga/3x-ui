@@ -173,7 +173,7 @@ def lower_install_min_version() -> None:
 
 
 def point_panel_at_fork() -> None:
-    """Point the in-panel updater, the sidebar link and the version label at the fork."""
+    """Point the in-panel updater, the sidebar link and the version badge at the fork."""
     panel = ROOT / "internal/web/service/panel/panel.go"
     text = read(panel)
     text = text.replace(
@@ -196,33 +196,22 @@ def point_panel_at_fork() -> None:
     )
     if "const REPO_URL = 'https://github.com/kakbga/3x-ui';" not in text:
         raise RuntimeError("AppSidebar version link still points at the upstream repository")
-    write(sidebar, text)
 
-    # Dev builds are stamped "dev+<commit>" by config.GetPanelVersion; show them
-    # as a Chinese label instead of the raw identifier.
-    panel_version = ROOT / "frontend/src/lib/panel-version.ts"
-    text = read(panel_version)
-    text = text.replace(
-        '// Format a panel version for display. Dev builds report a "dev+<commit>"\n'
-        "// identity (see config.GetPanelVersion); show those — and any other\n"
-        '// non-numeric label — verbatim. Semantic versions get a single normalized "v"\n'
-        '// prefix, so a raw "v3.4.0" tag and a bare "3.4.0" both render as "v3.4.0"\n'
-        '// instead of doubling up to "vv3.4.0".',
-        "// Format panel versions for display. Dev builds show a Chinese label with\n"
-        "// the first eight commit characters; semantic versions get one normalized \"v\"\n"
-        "// prefix so already-prefixed tags are not doubled.",
+    # Dev builds are stamped "dev+<commit>" by config.GetPanelVersion. Show them
+    # as a Chinese label. This lives in the badge, not in panel-version.ts, so
+    # the shared formatter keeps upstream's behaviour and upstream's
+    # panel-version.test.ts keeps passing.
+    needle = "  const label = formatPanelVersion(version);\n"
+    replacement = (
+        "  // 开发版显示中文标签；其余版本沿用官方 formatPanelVersion 的格式。\n"
+        "  const devBuild = /^dev\\+([0-9a-f]{7,40})$/i.exec(version.trim());\n"
+        "  const label = devBuild ? `开发版 ${devBuild[1].slice(0, 8)}` : formatPanelVersion(version);\n"
     )
-    if "const devBuild = /^dev\\+([0-9a-f]{7,40})$/i.exec(v);" not in text:
-        needle = "  if (!v) return '';\n"
-        replacement = (
-            needle
-            + "  const devBuild = /^dev\\+([0-9a-f]{7,40})$/i.exec(v);\n"
-            + "  if (devBuild) return `开发版 ${devBuild[1].slice(0, 8)}`;\n"
-        )
-        if needle not in text:
-            raise RuntimeError("Could not find the panel version formatter in panel-version.ts")
+    if needle in text:
         text = text.replace(needle, replacement, 1)
-    write(panel_version, text)
+    elif "开发版 ${devBuild[1].slice(0, 8)}" not in text:
+        raise RuntimeError("Could not find the version badge label in AppSidebar.tsx")
+    write(sidebar, text)
 
 
 def customize_release_workflow() -> None:

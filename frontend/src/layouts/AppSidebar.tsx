@@ -85,7 +85,9 @@ function DocsButton({ ariaLabel }: { ariaLabel: string }) {
 
 function VersionBadge({ version, collapsed }: { version: string; collapsed?: boolean }) {
   if (!version) return null;
-  const label = formatPanelVersion(version);
+  // 开发版显示中文标签；其余版本沿用官方 formatPanelVersion 的格式。
+  const devBuild = /^dev\+([0-9a-f]{7,40})$/i.exec(version.trim());
+  const label = devBuild ? `开发版 ${devBuild[1].slice(0, 8)}` : formatPanelVersion(version);
   return (
     <a
       href={REPO_URL}
