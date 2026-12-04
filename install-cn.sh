@@ -651,9 +651,17 @@ print_dry_run() {
     fi
 }
 
+# 本脚本所在目录；通过 `bash -s`（curl | bash）或进程替换执行时没有真实文件，
+# 此时返回失败，由调用方改用下载路径。
+script_directory() {
+    local source="${BASH_SOURCE[0]:-}"
+    [[ -n $source && -f $source ]] || return 1
+    cd -- "$(dirname -- "$source")" 2> /dev/null && pwd
+}
+
 resolve_installer() {
     local script_dir local_script
-    script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2> /dev/null && pwd) || script_dir=""
+    script_dir=$(script_directory) || script_dir=""
     local_script="${script_dir}/install.sh"
 
     if [[ -n ${XUI_INSTALLER:-} ]]; then
@@ -782,7 +790,7 @@ install_cn_menu() {
     [[ $INSTALL_MENU -eq 1 ]] || return 0
     printf '\n'
     local source_script script_dir
-    script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2> /dev/null && pwd) || script_dir=""
+    script_dir=$(script_directory) || script_dir=""
     source_script="${script_dir}/x-ui-cn.sh"
     info "正在安装中文管理菜单：$MENU_TARGET"
     if [[ -n $script_dir && -f $source_script ]]; then
@@ -875,6 +883,7 @@ main() {
 }
 
 # 只有直接执行时才进入主流程；被 source 时仅提供函数（便于本地测试）。
-if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+# `curl ... | bash -s` 时 BASH_SOURCE 未定义，也按“直接执行”处理。
+if [[ -z "${BASH_SOURCE[0]:-}" || "${BASH_SOURCE[0]}" == "$0" ]]; then
     main "$@"
 fi
