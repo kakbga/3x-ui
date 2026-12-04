@@ -6,10 +6,11 @@ Upstream's Go suite extracts individual functions out of `install.sh`,
 translated message makes `go test ./...` fail, so this tool fails fast when the
 contract is broken before the sync workflow commits anything:
 
-  * `install.sh` and `update.sh` must contain no CJK at all;
-  * `x-ui.sh` may contain CJK only inside `show_menu()`;
+  * `install.sh`, `update.sh` and `x-ui.sh` must contain no CJK at all;
+  * `x-ui-cn.sh` must be the generated full Chinese copy: it carries the
+    generator marker and mirrors every function of `x-ui.sh`;
   * every English anchor the Go tests match must still be present;
-  * the Chinese wrappers must exist, be Chinese and point at this fork.
+  * the hand-written `install-cn.sh` wrapper must be Chinese and point here.
 
 Exit status: 0 = contract intact (warnings allowed), 1 = contract broken.
 Run from the repository root: `python3 tools/verify-shell-scripts.py`.
@@ -71,9 +72,14 @@ REQUIRED_ANCHORS = {
 }
 
 # Scripts that must stay byte-for-byte upstream apart from URL rewiring.
-ENGLISH_ONLY = ("install.sh", "update.sh")
+ENGLISH_ONLY = ("install.sh", "update.sh", "x-ui.sh")
 
+# Hand-written Chinese wrapper plus the generated full Chinese copy.
 WRAPPERS = ("install-cn.sh", "x-ui-cn.sh")
+
+CN_COPY_MARKER = "XUI_CN_GENERATED"
+
+FUNC_RE = re.compile(r"(?m)^([A-Za-z_][A-Za-z0-9_]*)\(\) \{")
 
 errors: list[str] = []
 warnings: list[str] = []
@@ -103,16 +109,6 @@ def cjk_lines(text: str) -> list[tuple[int, str]]:
     return hits
 
 
-def show_menu_span(text: str) -> tuple[int, int] | None:
-    function = re.search(r"(?m)^show_menu\(\) \{\n", text)
-    if not function:
-        return None
-    body_end = text.find("\n}\n", function.end())
-    if body_end < 0:
-        return None
-    return function.end(), body_end
-
-
 def check_english_only(name: str) -> None:
     path = ROOT / name
     if not path.is_file():
@@ -123,29 +119,39 @@ def check_english_only(name: str) -> None:
         error(f"{name}:{number}: non-English text must not be added to the official script: {line!r}", path=name)
 
 
-def check_menu_only(name: str) -> None:
-    path = ROOT / name
-    if not path.is_file():
-        error(f"{name} is missing", path=name)
+def check_cn_copy() -> None:
+    """The generated Chinese copy must mirror x-ui.sh's structure exactly."""
+    source = ROOT / "x-ui.sh"
+    copy = ROOT / "x-ui-cn.sh"
+    if not copy.is_file():
+        error("x-ui-cn.sh is missing", path="x-ui-cn.sh")
         return
-    text = path.read_text(encoding="utf-8")
-    span = show_menu_span(text)
-    if span is None:
-        error(f"{name}: show_menu() could not be located", path=name)
-        return
-    start, end = span
-    menu = text[start:end]
-    for number, line in cjk_lines(text[:start] + "\n" * menu.count("\n") + text[end:]):
+    text = copy.read_text(encoding="utf-8")
+    if CN_COPY_MARKER not in text:
         error(
-            f"{name}:{number}: non-English text outside show_menu(): {line!r}",
-            path=name,
+            f"x-ui-cn.sh is not the generated copy (missing {CN_COPY_MARKER}); "
+            "run tools/localize-shell-scripts.py",
+            path="x-ui-cn.sh",
         )
-    if not CJK_RE.search(menu):
-        warn(
-            f"{name}: show_menu() is not localized (upstream menu layout changed?); "
-            "the Chinese menu will be missing",
-            path=name,
+    if not text.startswith("#!/bin/bash"):
+        warn("x-ui-cn.sh does not start with the upstream bash shebang", path="x-ui-cn.sh")
+    if not source.is_file():
+        return
+    original = source.read_text(encoding="utf-8")
+    missing = sorted(set(FUNC_RE.findall(original)) - set(FUNC_RE.findall(text)))
+    extra = sorted(set(FUNC_RE.findall(text)) - set(FUNC_RE.findall(original)))
+    if missing:
+        error(
+            "x-ui-cn.sh lost upstream functions (regenerate it): " + ", ".join(missing[:5]),
+            path="x-ui-cn.sh",
         )
+    if extra:
+        error(
+            "x-ui-cn.sh defines functions x-ui.sh does not have: " + ", ".join(extra[:5]),
+            path="x-ui-cn.sh",
+        )
+    if text.count("\n") < original.count("\n") * 0.9:
+        error("x-ui-cn.sh is much shorter than x-ui.sh; the copy is incomplete", path="x-ui-cn.sh")
 
 
 def script_test_sources() -> str:
@@ -185,7 +191,7 @@ def check_urls(name: str) -> None:
     if not path.is_file():
         return
     text = path.read_text(encoding="utf-8")
-    if "MHSanaei/3x-ui" in text:
+    if "mhsanaei/3x-ui" in text.lower():
         error(f"{name}: still points at the upstream repository", path=name)
     if "kakbga/3x-ui" not in text:
         warn(f"{name}: no reference to this fork's repository", path=name)
@@ -202,7 +208,7 @@ def check_wrappers() -> None:
             error(f"{name}: missing shebang", path=name)
         if not CJK_RE.search(text):
             error(f"{name}: expected Chinese user-facing text", path=name)
-        if "MHSanaei/3x-ui" in text:
+        if "mhsanaei/3x-ui" in text.lower():
             error(f"{name}: must download from this fork, not upstream", path=name)
         if "kakbga/3x-ui" not in text:
             warn(f"{name}: no reference to this fork's repository", path=name)
@@ -211,9 +217,9 @@ def check_wrappers() -> None:
 def main() -> int:
     for name in ENGLISH_ONLY:
         check_english_only(name)
-    check_menu_only("x-ui.sh")
+    check_cn_copy()
     tests = script_test_sources()
-    for name in (*ENGLISH_ONLY, "x-ui.sh"):
+    for name in ENGLISH_ONLY:
         check_anchors(name, tests)
         check_urls(name)
     check_wrappers()

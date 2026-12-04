@@ -894,7 +894,7 @@ legacy_version() {
         exit 1
     fi
     # Use the entered panel version in the download link
-    install_command="bash <(curl -Ls "https://raw.githubusercontent.com/mhsanaei/3x-ui/v$tag_version/install.sh") v$tag_version"
+    install_command="bash <(curl -Ls "https://raw.githubusercontent.com/kakbga/3x-ui/v$tag_version/install.sh") v$tag_version"
 
     echo "Downloading and installing panel version $tag_version..."
     eval $install_command
@@ -965,7 +965,7 @@ uninstall() {
     echo ""
     echo -e "Uninstalled Successfully.\n"
     echo "If you need to install this panel again, you can use below command:"
-    echo -e "${green}bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh)${plain}"
+    echo -e "${green}bash <(curl -Ls https://raw.githubusercontent.com/kakbga/3x-ui/main/install.sh)${plain}"
     echo ""
     # Trap the SIGTERM signal
     trap delete_script SIGTERM
@@ -4458,47 +4458,47 @@ show_usage() {
 show_menu() {
     echo -e "
 ╔────────────────────────────────────────────────╗
-│  ${green}3X-UI 面板管理脚本${plain}                            │
-│  ${green}0.${plain} 退出脚本                                   │
+│  ${green}3X-UI Panel Management Script${plain}                │
+│  ${green}0.${plain} Exit Script                               │
 │────────────────────────────────────────────────│
-│  ${green}1.${plain} 安装面板                                   │
-│  ${green}2.${plain} 更新面板                                   │
-│  ${green}3.${plain} 更新到开发版（最新提交）                   │
-│  ${green}4.${plain} 更新管理脚本                               │
-│  ${green}5.${plain} 安装 / 切换历史版本                        │
-│  ${green}6.${plain} 卸载面板                                   │
+│  ${green}1.${plain} Install                                   │
+│  ${green}2.${plain} Update                                    │
+│  ${green}3.${plain} Update to Dev Channel (latest commit)     │
+│  ${green}4.${plain} Update Menu                               │
+│  ${green}5.${plain} Legacy Version                            │
+│  ${green}6.${plain} Uninstall                                 │
 │────────────────────────────────────────────────│
-│  ${green}7.${plain} 重置用户名和密码                           │
-│  ${green}8.${plain} 重置面板访问路径                           │
-│  ${green}9.${plain} 重置面板设置                               │
-│  ${green}10.${plain} 修改面板端口                              │
-│  ${green}11.${plain} 查看当前设置                              │
+│  ${green}7.${plain} Reset Username & Password                 │
+│  ${green}8.${plain} Reset Web Base Path                       │
+│  ${green}9.${plain} Reset Settings                            │
+│  ${green}10.${plain} Change Port                              │
+│  ${green}11.${plain} View Current Settings                    │
 │────────────────────────────────────────────────│
-│  ${green}12.${plain} 启动面板                                  │
-│  ${green}13.${plain} 停止面板                                  │
-│  ${green}14.${plain} 重启面板                                  │
-|  ${green}15.${plain} 重启 Xray                                 │
-│  ${green}16.${plain} 查看运行状态                              │
-│  ${green}17.${plain} 日志管理                                  │
+│  ${green}12.${plain} Start                                    │
+│  ${green}13.${plain} Stop                                     │
+│  ${green}14.${plain} Restart                                  │
+|  ${green}15.${plain} Restart Xray                             │
+│  ${green}16.${plain} Check Status                             │
+│  ${green}17.${plain} Logs Management                          │
 │────────────────────────────────────────────────│
-│  ${green}18.${plain} 启用开机自启                              │
-│  ${green}19.${plain} 禁用开机自启                              │
+│  ${green}18.${plain} Enable Autostart                         │
+│  ${green}19.${plain} Disable Autostart                        │
 │────────────────────────────────────────────────│
-│  ${green}20.${plain} SSL 证书管理                              │
-│  ${green}21.${plain} Cloudflare SSL 证书                       │
-│  ${green}22.${plain} IP 限制（Fail2ban）管理                   │
-│  ${green}23.${plain} 防火墙管理                                │
-│  ${green}24.${plain} SSH 端口转发管理                          │
-│  ${green}25.${plain} PostgreSQL 管理                           │
+│  ${green}20.${plain} SSL Certificate Management               │
+│  ${green}21.${plain} Cloudflare SSL Certificate               │
+│  ${green}22.${plain} IP Limit Management                      │
+│  ${green}23.${plain} Firewall Management                      │
+│  ${green}24.${plain} SSH Port Forwarding Management           │
+│  ${green}25.${plain} PostgreSQL Management                    │
 │────────────────────────────────────────────────│
-│  ${green}26.${plain} 启用 BBR                                  │
-│  ${green}27.${plain} 更新 Geo Data 文件                        │
-│  ${green}28.${plain} Ookla 网络测速                            │
-│  ${green}29.${plain} LibreSpeed 网络测速                       │
+│  ${green}26.${plain} Enable BBR                               │
+│  ${green}27.${plain} Update Geo Files                         │
+│  ${green}28.${plain} Speedtest by Ookla                       │
+│  ${green}29.${plain} Librespeed                               │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "请输入选项 [0-29]: " num
+    echo && read -rp "Please enter your selection [0-29]: " num
 
     case "${num}" in
         0)

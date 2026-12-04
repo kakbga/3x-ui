@@ -3,13 +3,12 @@
 
 Scope, deliberately narrow: this tool rewires *where* things come from and a few
 UI/release details. It never translates or rewrites a message, prompt or
-control-flow line in `install.sh` / `update.sh`. Upstream's Go regression suite
-(`scripts_base_path_test.go`, `scripts_menu_base_path_test.go`,
+control-flow line in `install.sh` / `update.sh` / `x-ui.sh`. Upstream's Go
+regression suite (`scripts_base_path_test.go`, `scripts_menu_base_path_test.go`,
 `scripts_fail2ban_test.go`) extracts functions from those scripts and asserts on
 their English output, so translating them breaks `go test ./...`. Chinese UX is
-provided by the standalone `install-cn.sh` / `x-ui-cn.sh` wrappers instead, and
-the only change made to `x-ui.sh` is the menu display block rewritten by
-`tools/localize-shell-scripts.py`.
+provided by `install-cn.sh` and by `x-ui-cn.sh`, the full Chinese copy that
+`tools/localize-shell-scripts.py` generates from the untouched `x-ui.sh`.
 
 What is applied here:
   * the sponsor slots, the sponsor route and their translation keys are removed;
@@ -135,7 +134,18 @@ def point_scripts_at_fork() -> None:
         text = read(path)
         for prefix in URL_PREFIXES:
             text = text.replace(prefix.format(UPSTREAM_REPO), prefix.format(FORK_REPO))
-        if UPSTREAM_REPO in text:
+        # Upstream still spells the repository lowercase in the legacy-install
+        # helper and the uninstall hint; without this the fork would download
+        # upstream installers. URL-only, like the replacements above.
+        text = text.replace(
+            "https://raw.githubusercontent.com/mhsanaei/3x-ui/master/",
+            "https://raw.githubusercontent.com/kakbga/3x-ui/main/",
+        )
+        text = text.replace(
+            "https://raw.githubusercontent.com/mhsanaei/3x-ui/",
+            "https://raw.githubusercontent.com/kakbga/3x-ui/",
+        )
+        if "mhsanaei/3x-ui" in text.lower():
             raise RuntimeError(f"{name} still points at the upstream repository")
         write(path, text)
 

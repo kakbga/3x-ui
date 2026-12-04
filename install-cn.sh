@@ -802,8 +802,8 @@ install_cn_menu() {
         warn "下载中文管理菜单失败，跳过安装。"
         return 0
     fi
-    if ! grep -q '3X-UI 中文管理菜单' "$tmp_menu"; then
-        warn "下载到的内容不是中文管理菜单，跳过安装。"
+    if ! grep -q 'XUI_CN_GENERATED' "$tmp_menu"; then
+        warn "下载到的内容不是中文管理脚本（缺少生成标记），跳过安装。"
         return 0
     fi
     if install -m 755 "$tmp_menu" "$MENU_TARGET"; then
