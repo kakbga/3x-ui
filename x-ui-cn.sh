@@ -2051,7 +2051,7 @@ run_geo_update() {
 
 update_geo() {
     echo -e "${green}\t1.${plain} Loyalsoldier（geoip.dat、geosite.dat）"
-    echo -e "${green}\t2.${plain} FDeghy (geoip_IR.dat, geosite_IR.dat)"
+    echo -e "${green}\t2.${plain} FDeghy（geoip_IR.dat、geosite_IR.dat）"
     echo -e "${green}\t3.${plain} runetfreedom（geoip_RU.dat、geosite_RU.dat）"
     echo -e "${green}\t4.${plain} 全部"
     echo -e "${green}\t0.${plain} 返回主菜单"
@@ -3871,7 +3871,7 @@ pg_ensure_hba_password_auth() {
     local tmp
     tmp=$(mktemp) || return 1
     {
-        echo "# Added by 3x-ui: allow password logins for the panel database."
+        echo "# 由 3x-ui 添加：允许面板数据库使用密码登录。"
         echo "host    ${pg_db}    all    127.0.0.1/32    md5"
         echo "host    ${pg_db}    all    ::1/128         md5"
         cat "${hba_file}"
