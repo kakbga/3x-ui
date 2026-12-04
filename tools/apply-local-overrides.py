@@ -285,22 +285,27 @@ def customize_release_workflow() -> None:
     text = text.replace('"Dev build ${short}"', '"开发版 ${short}"')
     text = text.replace('"开发版构建 ${short}"', '"开发版 ${short}"')
 
-    release_upload = (
-        "          retry gh release upload dev-latest dev-artifacts/*.tar.gz "
-        "dev-artifacts/*.zip dev-artifacts/*.sha256 --clobber"
-    )
-    release_target_update = '''          # Keep GitHub's release comparison target aligned with the moved tag.
+    # Keep GitHub's release comparison target aligned with the force-moved tag.
+    # This has to ride on `gh release edit` (JSON) instead of a raw
+    # `gh api --method PATCH --field` (form encoded): the installation token the
+    # workflow runs with gets 403 "Resource not accessible by integration" from
+    # the form-encoded PATCH, while the JSON edit path works.
+    previous_patch = '''          # Keep GitHub's release comparison target aligned with the moved tag.
           release_id=$(retry gh release view dev-latest --json databaseId --jq .databaseId)
           retry gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${release_id}" \\
             --field "target_commitish=${COMMIT}"
 
 '''
-    if release_target_update.strip() not in text:
-        if release_upload not in text:
-            raise RuntimeError(
-                "Could not find the dev release upload step to update its target metadata"
-            )
-        text = text.replace(release_upload, release_target_update + release_upload, 1)
+    text = text.replace(previous_patch, "")
+
+    edit_needle = '--title "开发版 ${short}" --notes "${notes}"; then'
+    edit_target = '--target "${COMMIT}" --title "开发版 ${short}" --notes "${notes}"; then'
+    if edit_target not in text:
+        if edit_needle not in text:
+            raise RuntimeError("Could not find the dev release edit call in release.yml")
+        text = text.replace(edit_needle, edit_target, 1)
+    if "releases/${release_id}" in text or '--field "target_commitish' in text:
+        raise RuntimeError("release.yml still patches the dev release through the raw API")
 
     if "个人自用构建" not in text:
         print(
