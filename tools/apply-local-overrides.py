@@ -339,17 +339,27 @@ def customize_release_workflow() -> None:
 
 
 def use_fork_docker_image() -> None:
-    """Publish the container images under this fork's names."""
+    """Publish the container images under this fork, with the Chinese menu."""
     path = ROOT / ".github/workflows/docker.yml"
-    if not path.exists():
-        return
+    if path.exists():
+        text = read(path)
+        text = text.replace("ghcr.io/mhsanaei/3x-ui", "ghcr.io/kakbga/3x-ui")
+        text = text.replace("hsanaeii/3x-ui", "lqutyy/3x-ui")
+        if "mhsanaei/3x-ui" in text:
+            raise RuntimeError("Failed to replace the image name in docker.yml")
+        write(path, text)
 
-    text = read(path)
-    text = text.replace("ghcr.io/mhsanaei/3x-ui", "ghcr.io/kakbga/3x-ui")
-    text = text.replace("hsanaeii/3x-ui", "lqutyy/3x-ui")
-    if "mhsanaei/3x-ui" in text:
-        raise RuntimeError("Failed to replace the image name in docker.yml")
-    write(path, text)
+    # The image installs the menu script as /usr/bin/x-ui; use the Chinese copy
+    # so `docker exec -it <container> x-ui` is Chinese too.
+    dockerfile = ROOT / "Dockerfile"
+    text = read(dockerfile)
+    old = "COPY --from=builder /app/x-ui.sh /usr/bin/x-ui"
+    new = "COPY --from=builder /app/x-ui-cn.sh /usr/bin/x-ui"
+    if old in text:
+        text = text.replace(old, new, 1)
+    if new not in text:
+        raise RuntimeError("Dockerfile does not install the Chinese x-ui.sh copy")
+    write(dockerfile, text)
 
 
 def main() -> None:
