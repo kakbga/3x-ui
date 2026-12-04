@@ -13,8 +13,8 @@ Each copy is produced from the current English source plus a line-level
 English -> Chinese dictionary derived from the fork's v1.1.0 translation and
 its exact upstream base commit:
 
-    tools/install-cn-lines.json
-    tools/x-ui-cn-lines.json
+    tools/install-cn-lines.tsv
+    tools/x-ui-cn-lines.tsv
 
 On top of that the generator:
 
@@ -39,7 +39,6 @@ SOURCE_DIR defaults to the current directory, OUTPUT_DIR to SOURCE_DIR.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 import unicodedata
@@ -48,8 +47,8 @@ from pathlib import Path
 
 # (source, output, dictionary, generated kind)
 TARGETS = (
-    ("x-ui.sh", "x-ui-cn.sh", "x-ui-cn-lines.json", "xui"),
-    ("install.sh", "install-cn.sh", "install-cn-lines.json", "install"),
+    ("x-ui.sh", "x-ui-cn.sh", "x-ui-cn-lines.tsv", "xui"),
+    ("install.sh", "install-cn.sh", "install-cn-lines.tsv", "install"),
 )
 
 HEADER_MARKER = "XUI_CN_GENERATED"
@@ -492,10 +491,18 @@ def remaining_english_display_lines(text: str) -> list[str]:
 
 
 def load_dictionary(path: Path) -> dict[str, str]:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not data:
-        raise RuntimeError(f"{path} is not a non-empty JSON object")
-    return data
+    """Load a two-column TSV: English line <TAB> Chinese line."""
+    pairs: dict[str, str] = {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
+        if not line:
+            continue
+        english, separator, chinese = line.partition("\t")
+        if not separator:
+            raise RuntimeError(f"{path}:{number}: missing tab between English and Chinese")
+        pairs[english] = chinese
+    if not pairs:
+        raise RuntimeError(f"{path} is empty")
+    return pairs
 
 
 def generate(
