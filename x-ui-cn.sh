@@ -213,23 +213,151 @@ pause() {
     read -rp "按回车返回主菜单…" || true
 }
 
+# ── 菜单渲染：与官方 x-ui.sh 保持同样的方框样式（50 列，右侧边框对齐）──
+# 官方菜单是手工用空格对齐的 ASCII；中文是双宽字符，所以这里按显示列数补空格。
+
+# 终端显示列数：ASCII 1 列，中日韩/全角字符 2 列。
+# 用“字符数 + (UTF-8 字节数 - 字符数) / 2”估算：不依赖 wc -L，Alpine/BusyBox 也能用。
+display_width() {
+    local text="$1" chars bytes
+    chars=${#text}
+    bytes=$(printf '%s' "$text" | LC_ALL=C wc -c)
+    printf '%s' $((chars + (bytes - chars) / 2))
+}
+
+menu_pad() {
+    local visible="$1" inner="$2" width pad
+    width=$(display_width "$visible")
+    pad=$((inner - width))
+    ((pad < 0)) && pad=0
+    printf '%*s' "$pad" ''
+}
+
+readonly MENU_INNER=48
+
+menu_rule() { printf '─%.0s' {1..48}; }
+menu_border_top() { printf '╔'; menu_rule; printf '╗\n'; }
+menu_border_bottom() { printf '╚'; menu_rule; printf '╝\n'; }
+menu_separator() { printf '│'; menu_rule; printf '│\n'; }
+
+menu_title() {
+    local title="$1"
+    printf '│  %s%s%s%s│\n' "$C_GREEN" "$title" "$C_PLAIN" "$(menu_pad "  $title" "$MENU_INNER")"
+}
+
+menu_item() {
+    local number="$1" label="$2"
+    printf '│  %s%s.%s %s%s│\n' \
+        "$C_GREEN" "$number" "$C_PLAIN" "$label" "$(menu_pad "  ${number}. ${label}" "$MENU_INNER")"
+}
+
+xray_running() {
+    if command -v pgrep > /dev/null 2>&1; then
+        pgrep -f 'xray-linux' > /dev/null 2>&1
+        return
+    fi
+    # shellcheck disable=SC2009
+    ps -ef 2> /dev/null | grep -F 'xray-linux' | grep -v grep > /dev/null 2>&1
+}
+
+panel_state_text() {
+    if [[ ! -x $XUI_BIN ]]; then
+        printf '%s未安装%s' "$C_RED" "$C_PLAIN"
+        return
+    fi
+    if is_docker; then
+        if xui_pid_present; then
+            printf '%s运行中%s' "$C_GREEN" "$C_PLAIN"
+        else
+            printf '%s未运行%s' "$C_YELLOW" "$C_PLAIN"
+        fi
+        return
+    fi
+    if is_alpine; then
+        if rc-service x-ui status > /dev/null 2>&1; then
+            printf '%s运行中%s' "$C_GREEN" "$C_PLAIN"
+        else
+            printf '%s未运行%s' "$C_YELLOW" "$C_PLAIN"
+        fi
+        return
+    fi
+    if ! command -v systemctl > /dev/null 2>&1; then
+        printf '未知'
+        return
+    fi
+    case "$(systemctl is-active x-ui 2> /dev/null || true)" in
+        active) printf '%s运行中%s' "$C_GREEN" "$C_PLAIN" ;;
+        failed) printf '%s启动失败%s' "$C_RED" "$C_PLAIN" ;;
+        *) printf '%s未运行%s' "$C_YELLOW" "$C_PLAIN" ;;
+    esac
+}
+
+autostart_text() {
+    if [[ ! -x $XUI_BIN ]]; then
+        printf '—'
+        return
+    fi
+    if is_docker; then
+        printf '由 Docker 管理'
+        return
+    fi
+    if is_alpine; then
+        if rc-update show 2> /dev/null | grep -q 'x-ui'; then
+            printf '%s已启用%s' "$C_GREEN" "$C_PLAIN"
+        else
+            printf '%s未启用%s' "$C_RED" "$C_PLAIN"
+        fi
+        return
+    fi
+    if ! command -v systemctl > /dev/null 2>&1; then
+        printf '未知'
+        return
+    fi
+    case "$(systemctl is-enabled x-ui 2> /dev/null || true)" in
+        enabled) printf '%s已启用%s' "$C_GREEN" "$C_PLAIN" ;;
+        *) printf '%s未启用%s' "$C_RED" "$C_PLAIN" ;;
+    esac
+}
+
+menu_status() {
+    printf '面板状态：%s\n' "$(panel_state_text)"
+    printf '开机自启：%s\n' "$(autostart_text)"
+    if xray_running; then
+        printf 'Xray 状态：%s运行中%s\n' "$C_GREEN" "$C_PLAIN"
+    else
+        printf 'Xray 状态：%s未运行%s\n' "$C_RED" "$C_PLAIN"
+    fi
+}
+
 print_menu() {
     printf '\n'
-    ok "════════════════════════════════════════════"
-    ok "           3X-UI 中文管理菜单"
-    ok "════════════════════════════════════════════"
-    info "   1. 启动面板              2. 停止面板"
-    info "   3. 重启面板              4. 重启 Xray"
-    info "   5. 查看运行状态          6. 查看当前设置"
-    info "   7. 修改面板端口          8. 修改登录用户名 / 密码"
-    info "   9. 修改面板访问路径     10. 查看 / 重置 API Token"
-    info "  11. 查看日志             12. 启用开机自启"
-    info "  13. 禁用开机自启         14. 更新面板（官方流程）"
-    info "  15. 安装 / 重装面板（中文向导）"
-    info "  16. 打开官方英文菜单（SSL 证书等高级功能）"
-    info "  17. 卸载面板（危险）"
-    info "   0. 退出"
-    ok "════════════════════════════════════════════"
+    menu_border_top
+    menu_title "3X-UI 面板管理脚本"
+    menu_item "0" "退出脚本"
+    menu_separator
+    menu_item "1" "启动面板"
+    menu_item "2" "停止面板"
+    menu_item "3" "重启面板"
+    menu_item "4" "重启 Xray"
+    menu_separator
+    menu_item "5" "查看运行状态"
+    menu_item "6" "查看当前设置"
+    menu_item "7" "修改面板端口"
+    menu_item "8" "重置用户名和密码"
+    menu_item "9" "重置面板访问路径"
+    menu_item "10" "查看 / 重置 API Token"
+    menu_item "11" "日志管理"
+    menu_separator
+    menu_item "12" "启用开机自启"
+    menu_item "13" "禁用开机自启"
+    menu_separator
+    menu_item "14" "更新面板"
+    menu_item "15" "安装面板（中文向导）"
+    menu_separator
+    menu_item "16" "打开官方菜单（SSL 证书等）"
+    menu_item "17" "卸载面板（危险）"
+    menu_border_bottom
+    menu_status
 }
 
 show_status() {
@@ -629,7 +757,7 @@ open_official_menu() {
         fail "未找到官方管理脚本 $OFFICIAL_CLI。"
         return 1
     fi
-    info "以下为官方英文管理菜单。SSL 证书管理在第 20 项，Cloudflare 证书在第 21 项。"
+    info "以下为官方管理菜单。SSL 证书管理在第 20 项，Cloudflare 证书在第 21 项。"
     info "按 0 退出官方菜单后会回到本中文菜单。"
     "$OFFICIAL_CLI"
 }
@@ -656,15 +784,31 @@ uninstall_panel() {
     "$OFFICIAL_CLI" uninstall
 }
 
+is_menu_choice() {
+    case "$1" in
+        0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | q | Q) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 main() {
     local choice
     while true; do
         print_menu
-        if ! IFS= read -rp "请选择操作 [0-17]：" choice; then
-            printf '\n'
-            break
-        fi
-        choice="${choice//[[:space:]]/}"
+        # 空回车或非法输入只重新提示，不重复打印整个菜单。
+        while true; do
+            if ! IFS= read -rp "请选择操作 [0-17]：" choice; then
+                printf '\n'
+                info "已退出 3X-UI 面板管理脚本。"
+                return 0
+            fi
+            choice="${choice//[[:space:]]/}"
+            [[ -z $choice ]] && continue
+            if is_menu_choice "$choice"; then
+                break
+            fi
+            warn "无效选项，请输入 0-17。"
+        done
         case "$choice" in
             1) start_panel ;;
             2) stop_panel ;;
@@ -684,12 +828,10 @@ main() {
             16) open_official_menu ;;
             17) uninstall_panel ;;
             0 | q | Q) break ;;
-            '') continue ;;
-            *) warn "无效选项，请输入 0-17。" ;;
         esac
         pause
     done
-    info "已退出 3X-UI 中文管理菜单。"
+    info "已退出 3X-UI 面板管理脚本。"
 }
 
 main "$@"
