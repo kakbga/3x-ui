@@ -109,7 +109,7 @@ jobs:
           cp x-ui.service.debian x-ui/
           cp x-ui.service.arch x-ui/
           cp x-ui.service.rhel x-ui/
-          cp x-ui.sh x-ui/
+          cp x-ui-cn.sh x-ui/x-ui.sh
           mv x-ui/xui-release x-ui/x-ui
           mkdir x-ui/bin
           cd x-ui/bin

@@ -322,6 +322,19 @@ def customize_release_workflow() -> None:
             "warning: release.yml: upstream changed the dev-release notes; "
             "the fork's Chinese notes were not applied"
         )
+
+    # Ship the Chinese menu script as x-ui.sh inside the release archive:
+    # update.sh copies that file to /usr/bin/x-ui, so panel updates keep the
+    # Chinese menu instead of reverting to the English source.
+    text = replace(
+        text,
+        "          cp x-ui.sh x-ui/",
+        "          cp x-ui-cn.sh x-ui/x-ui.sh",
+        path=path,
+    )
+    if "          cp x-ui-cn.sh x-ui/x-ui.sh" not in text:
+        raise RuntimeError("release.yml does not ship the Chinese x-ui.sh copy")
+
     write(path, text)
 
 

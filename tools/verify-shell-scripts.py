@@ -7,10 +7,11 @@ translated message makes `go test ./...` fail, so this tool fails fast when the
 contract is broken before the sync workflow commits anything:
 
   * `install.sh`, `update.sh` and `x-ui.sh` must contain no CJK at all;
-  * `x-ui-cn.sh` must be the generated full Chinese copy: it carries the
-    generator marker and mirrors every function of `x-ui.sh`;
+  * `install-cn.sh` and `x-ui-cn.sh` must be the generated Chinese copies:
+    each carries the generator marker and mirrors every function of its
+    English source;
   * every English anchor the Go tests match must still be present;
-  * the hand-written `install-cn.sh` wrapper must be Chinese and point here.
+  * all scripts must point at this fork, never at the upstream repository.
 
 Exit status: 0 = contract intact (warnings allowed), 1 = contract broken.
 Run from the repository root: `python3 tools/verify-shell-scripts.py`.
@@ -25,8 +26,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# CJK ideographs, CJK punctuation and full-width forms. Box-drawing characters
-# (─ │ ╔ ╚) and symbols such as ⚠ ✓ are intentionally not included.
 CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
 
 # Strings the upstream Go tests match. Losing one of these breaks
@@ -74,8 +73,11 @@ REQUIRED_ANCHORS = {
 # Scripts that must stay byte-for-byte upstream apart from URL rewiring.
 ENGLISH_ONLY = ("install.sh", "update.sh", "x-ui.sh")
 
-# Hand-written Chinese wrapper plus the generated full Chinese copy.
-WRAPPERS = ("install-cn.sh", "x-ui-cn.sh")
+# (English source, generated full Chinese copy)
+CN_PAIRS = (
+    ("x-ui.sh", "x-ui-cn.sh"),
+    ("install.sh", "install-cn.sh"),
+)
 
 CN_COPY_MARKER = "XUI_CN_GENERATED"
 
@@ -114,48 +116,11 @@ def check_english_only(name: str) -> None:
     if not path.is_file():
         error(f"{name} is missing", path=name)
         return
-    hits = cjk_lines(path.read_text(encoding="utf-8"))
-    for number, line in hits[:5]:
-        error(f"{name}:{number}: non-English text must not be added to the official script: {line!r}", path=name)
-
-
-def check_cn_copy() -> None:
-    """The generated Chinese copy must mirror x-ui.sh's structure exactly."""
-    source = ROOT / "x-ui.sh"
-    copy = ROOT / "x-ui-cn.sh"
-    if not copy.is_file():
-        error("x-ui-cn.sh is missing", path="x-ui-cn.sh")
-        return
-    text = copy.read_text(encoding="utf-8")
-    if CN_COPY_MARKER not in text:
-        error(
-            f"x-ui-cn.sh is not the generated copy (missing {CN_COPY_MARKER}); "
-            "run tools/localize-shell-scripts.py",
-            path="x-ui-cn.sh",
-        )
-    if not text.startswith("#!/bin/bash"):
-        warn("x-ui-cn.sh does not start with the upstream bash shebang", path="x-ui-cn.sh")
-    if not source.is_file():
-        return
-    original = source.read_text(encoding="utf-8")
-    missing = sorted(set(FUNC_RE.findall(original)) - set(FUNC_RE.findall(text)))
-    extra = sorted(set(FUNC_RE.findall(text)) - set(FUNC_RE.findall(original)))
-    if missing:
-        error(
-            "x-ui-cn.sh lost upstream functions (regenerate it): " + ", ".join(missing[:5]),
-            path="x-ui-cn.sh",
-        )
-    if extra:
-        error(
-            "x-ui-cn.sh defines functions x-ui.sh does not have: " + ", ".join(extra[:5]),
-            path="x-ui-cn.sh",
-        )
-    if text.count("\n") < original.count("\n") * 0.9:
-        error("x-ui-cn.sh is much shorter than x-ui.sh; the copy is incomplete", path="x-ui-cn.sh")
+    for number, line in cjk_lines(path.read_text(encoding="utf-8"))[:5]:
+        error(f"{name}:{number}: non-English text in the official script: {line!r}", path=name)
 
 
 def script_test_sources() -> str:
-    """All Go test sources, used to tell a stale anchor from a lost contract."""
     return "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(ROOT.glob("*_test.go"))
     )
@@ -181,7 +146,7 @@ def check_anchors(name: str, tests: str) -> None:
         else:
             warn(
                 f"{name}: anchor {anchor!r} is gone (upstream changed it and its tests; "
-                "review REQUIRED_ANCHORS in tools/verify-shell-scripts.py)",
+                "review REQUIRED_ANCHORS)",
                 path=name,
             )
 
@@ -197,32 +162,53 @@ def check_urls(name: str) -> None:
         warn(f"{name}: no reference to this fork's repository", path=name)
 
 
-def check_wrappers() -> None:
-    for name in WRAPPERS:
-        path = ROOT / name
-        if not path.is_file():
-            error(f"{name} is missing", path=name)
-            continue
-        text = path.read_text(encoding="utf-8")
-        if not text.startswith("#!"):
-            error(f"{name}: missing shebang", path=name)
-        if not CJK_RE.search(text):
-            error(f"{name}: expected Chinese user-facing text", path=name)
-        if "mhsanaei/3x-ui" in text.lower():
-            error(f"{name}: must download from this fork, not upstream", path=name)
-        if "kakbga/3x-ui" not in text:
-            warn(f"{name}: no reference to this fork's repository", path=name)
+def check_cn_copy(source_name: str, copy_name: str) -> None:
+    source = ROOT / source_name
+    copy = ROOT / copy_name
+    if not copy.is_file():
+        error(f"{copy_name} is missing", path=copy_name)
+        return
+    text = copy.read_text(encoding="utf-8")
+    if CN_COPY_MARKER not in text:
+        error(
+            f"{copy_name} is not the generated copy (missing {CN_COPY_MARKER}); "
+            "run tools/localize-shell-scripts.py",
+            path=copy_name,
+        )
+    if not text.startswith("#!/bin/bash"):
+        warn(f"{copy_name} does not start with the upstream bash shebang", path=copy_name)
+    if not CJK_RE.search(text):
+        error(f"{copy_name}: expected Chinese text", path=copy_name)
+    if "mhsanaei/3x-ui" in text.lower():
+        error(f"{copy_name}: must download from this fork, not upstream", path=copy_name)
+    if not source.is_file():
+        return
+    original = source.read_text(encoding="utf-8")
+    missing = sorted(set(FUNC_RE.findall(original)) - set(FUNC_RE.findall(text)))
+    extra = sorted(set(FUNC_RE.findall(text)) - set(FUNC_RE.findall(original)))
+    if missing:
+        error(
+            f"{copy_name} lost upstream functions (regenerate it): " + ", ".join(missing[:5]),
+            path=copy_name,
+        )
+    if extra:
+        error(
+            f"{copy_name} defines functions {source_name} does not have: " + ", ".join(extra[:5]),
+            path=copy_name,
+        )
+    if text.count("\n") < original.count("\n") * 0.9:
+        error(f"{copy_name} is much shorter than {source_name}; the copy is incomplete", path=copy_name)
 
 
 def main() -> int:
     for name in ENGLISH_ONLY:
         check_english_only(name)
-    check_cn_copy()
     tests = script_test_sources()
     for name in ENGLISH_ONLY:
         check_anchors(name, tests)
         check_urls(name)
-    check_wrappers()
+    for source_name, copy_name in CN_PAIRS:
+        check_cn_copy(source_name, copy_name)
 
     if errors:
         print()
@@ -232,7 +218,7 @@ def main() -> int:
         print()
         print(f"ok with {len(warnings)} warning(s)")
     else:
-        print("ok: official scripts keep their English test contract; wrappers are in place")
+        print("ok: official scripts keep their English test contract; Chinese copies are in place")
     return 0
 
 

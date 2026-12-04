@@ -42,9 +42,9 @@ jobs:
       - name: Reapply fork customizations
         run: python3 tools/apply-local-overrides.py
 
-      # 4. 从官方 x-ui.sh 生成完整中文副本 x-ui-cn.sh（仓库里的 x-ui.sh 保持英文）。
-      #    菜单按官方方框样式重排，提示/子菜单逐行翻译；官方脚本本身一行不改。
-      - name: Generate the Chinese x-ui-cn.sh copy
+      # 4. 从官方脚本生成完整中文副本（仓库里的 install.sh/x-ui.sh 保持英文）：
+      #    install.sh -> install-cn.sh，x-ui.sh -> x-ui-cn.sh。
+      - name: Generate the Chinese shell-script copies
         run: python3 tools/localize-shell-scripts.py . .
 
       # 5. 校验脚本契约：官方脚本不得出现中文、必需英文锚点必须存在、
@@ -70,8 +70,7 @@ jobs:
 
       - name: Shellcheck
         run: |
-          shellcheck --severity=error install.sh update.sh x-ui.sh x-ui-cn.sh
-          shellcheck --severity=style install-cn.sh
+          shellcheck --severity=error install.sh update.sh x-ui.sh install-cn.sh x-ui-cn.sh
           shellcheck --severity=style -e SC1091 scripts/lib/ip-ssl.sh scripts/sync-ip-ssl-helpers.sh scripts/test/ip-ssl-*.sh
 
       # 7. 跑仓库根目录的回归测试（就是 CI 里会跑的那一批：脚本抽取测试、

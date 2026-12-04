@@ -1,7 +1,7 @@
 #!/bin/bash
 # 本文件是官方 x-ui.sh 的完整中文副本，由 tools/localize-shell-scripts.py 生成。
 # XUI_CN_GENERATED：请勿手工修改；上游更新后由同步工作流重新生成。
-# 官方仓库脚本 x-ui.sh 保持英文原版，供 CI 回归测试使用。
+# 官方仓库脚本保持英文原版，供 CI 回归测试使用。
 
 red='\033[0;31m'
 green='\033[0;32m'
@@ -898,7 +898,7 @@ legacy_version() {
         exit 1
     fi
     # Use the entered panel version in the download link
-    install_command="bash <(curl -Ls "https://raw.githubusercontent.com/kakbga/3x-ui/v$tag_version/install.sh") v$tag_version"
+    install_command="bash <(curl -Ls "https://raw.githubusercontent.com/kakbga/3x-ui/main/install-cn.sh") v$tag_version"
 
     echo "正在下载并安装面板版本 $tag_version…"
     eval $install_command
@@ -969,7 +969,7 @@ uninstall() {
     echo ""
     echo -e "卸载成功。\n"
     echo "如需重新安装面板，请使用以下中文安装命令："
-    echo -e "${green}bash <(curl -Ls https://raw.githubusercontent.com/kakbga/3x-ui/main/install.sh)${plain}"
+    echo -e "${green}bash <(curl -Ls https://raw.githubusercontent.com/kakbga/3x-ui/main/install-cn.sh)${plain}"
     echo ""
     # Trap the SIGTERM signal
     trap delete_script SIGTERM

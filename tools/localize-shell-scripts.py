@@ -1,28 +1,39 @@
 #!/usr/bin/env python3
-"""Generate `x-ui-cn.sh`: a complete Chinese copy of the official `x-ui.sh`.
+"""Generate the Chinese copies of the official shell scripts.
 
-The repository's shell scripts stay upstream English: 3x-ui's Go suite extracts
+The repository's scripts stay upstream English: 3x-ui's Go suite extracts
 functions out of `install.sh`, `update.sh` and `x-ui.sh` and asserts on the
 English text they print, so translating those files in place breaks
-`go test ./...`. Chinese users get a separate, generated copy instead:
+`go test ./...`. Users get generated Chinese copies instead:
 
-  * every line translated in the old fork translation is restored from
-    `tools/x-ui-cn-lines.json` (a line-level English -> Chinese dictionary,
-    derived from the fork's v1.1.0 translation and its exact upstream base);
-  * `show_menu()` is re-rendered with correct display-width padding, so the
-    box looks exactly like the official menu;
-  * the `show_usage()` box is re-padded the same way;
-  * `update_menu()` updates this Chinese copy instead of `/usr/bin/x-ui`, and
-    the install entry point calls `install-cn.sh` (the Chinese wizard);
-  * a marker header identifies the file as generated.
+    install.sh -> install-cn.sh   (the official installer flow, in Chinese)
+    x-ui.sh    -> x-ui-cn.sh      (the official menu script, in Chinese)
 
-`x-ui.sh` itself is never written. Running the tool twice is safe.
+Each copy is produced from the current English source plus a line-level
+English -> Chinese dictionary derived from the fork's v1.1.0 translation and
+its exact upstream base commit:
+
+    tools/install-cn-lines.json
+    tools/x-ui-cn-lines.json
+
+On top of that the generator:
+
+  * translates strings upstream added after that base (see EXTRA_TRANSLATIONS);
+  * re-renders `show_menu()` and the `show_usage()` box with display-width
+    padding, so the official boxes stay aligned with Chinese labels;
+  * makes `install-cn.sh` install `x-ui-cn.sh` to /usr/local/bin when the
+    panel install finishes;
+  * makes `x-ui-cn.sh`'s install entry point run `install-cn.sh` and its
+    `update_menu()` refresh the Chinese copy itself;
+  * prepends a generated-file marker header.
+
+The English sources are never written. Running the tool twice is safe.
 
 Usage:
     localize-shell-scripts.py [--check] [SOURCE_DIR] [OUTPUT_DIR]
 
 SOURCE_DIR defaults to the current directory, OUTPUT_DIR to SOURCE_DIR.
-`--check` regenerates in memory and exits 1 when the committed copy is stale.
+`--check` regenerates in memory and exits 1 when a committed copy is stale.
 """
 
 from __future__ import annotations
@@ -35,15 +46,16 @@ import unicodedata
 from pathlib import Path
 
 
-SOURCE_NAME = "x-ui.sh"
-OUTPUT_NAME = "x-ui-cn.sh"
-DICTIONARY_NAME = "x-ui-cn-lines.json"
+# (source, output, dictionary, generated kind)
+TARGETS = (
+    ("x-ui.sh", "x-ui-cn.sh", "x-ui-cn-lines.json", "xui"),
+    ("install.sh", "install-cn.sh", "install-cn-lines.json", "install"),
+)
+
 HEADER_MARKER = "XUI_CN_GENERATED"
 
 MENU_HEADER = "3X-UI 面板管理脚本"
 
-# Upstream label -> Chinese label. Unknown labels are kept verbatim so an
-# upstream menu change degrades to one untranslated line instead of an error.
 MENU_LABELS = {
     "Exit Script": "退出脚本",
     "Install": "安装面板",
@@ -88,14 +100,16 @@ SELECTION_RE = re.compile(
 )
 
 BOX_TOP_RE = re.compile(r"([┌╔])(─+)([┐╗])")
+BOX_BOTTOM_RE = re.compile(r"([└╚])(─+)([┘╝])")
 ANSI_VAR_RE = re.compile(r"\$\{[^}]*\}")
 
 UPDATE_MENU_RE = re.compile(r"(?ms)^update_menu\(\) \{.*?^\}\n")
 
 # Strings added upstream after the v1.1.0 translation was derived (LibreSpeed,
-# the Web Base Path hardening, SSL/IP-limit menu tweaks). Whole fragments, not
-# lines, so indentation changes upstream do not break them. Deep diagnostics of
-# the IP-certificate helper block are intentionally left in English.
+# Web Base Path hardening, IP-certificate flow, SSL/IP-limit tweaks). Whole
+# fragments, not lines, so indentation changes upstream do not break them.
+# Deep diagnostics of the IP-certificate helper block are intentionally left in
+# English.
 EXTRA_TRANSLATIONS = (
     ("Run as root (needed for install and user management).", "需要 root 权限（安装和用户管理需要）。"),
     (
@@ -173,6 +187,20 @@ EXTRA_TRANSLATIONS = (
     ("Please enter the correct number [0-29]", "请输入正确的序号 [0-29]"),
     ("  docker restart <container_name>", "  docker restart <容器名>"),
     ("  docker stop <container_name>", "  docker stop <容器名>"),
+    # install.sh: strings the v1.1.0 translation predates.
+    (
+        "Unable to read webBasePath; leaving existing settings unchanged.",
+        "无法读取 webBasePath，保留现有设置不变。",
+    ),
+    (
+        "Certificate valid for ~6 days, auto-renews via the x-ui IP certificate job.",
+        "证书有效期约 6 天，由 x-ui 的 IP 证书任务自动续期。",
+    ),
+    (
+        "Could not register ${XUI_ACME_EMAIL} with Let's Encrypt; continuing without it.",
+        "无法用 ${XUI_ACME_EMAIL} 注册 Let's Encrypt，继续安装（不带邮箱）。",
+    ),
+    ("Please use a newer version (at least v1.0.0).", "请使用较新版本（至少 v1.0.0）。"),
     # Interactive prompts of the embedded IP-certificate helper. These strings
     # carry shell-escaped \n, so the fragments are raw strings.
     (r"Detecting public IPv6 addresses...\n", r"正在检测公网 IPv6 地址…\n"),
@@ -237,8 +265,8 @@ UPDATE_MENU_CN = '''update_menu() {
 '''
 
 
+
 def display_width(text: str) -> int:
-    """Terminal columns used by `text`; CJK glyphs are double width."""
     width = 0
     for char in text:
         if unicodedata.combining(char):
@@ -291,7 +319,6 @@ def localize_block(block: str, width: int) -> tuple[str, list[int], int]:
 
 
 def localize_menu(text: str) -> tuple[str | None, str, int]:
-    """Translate the display block of show_menu(); None when not locatable."""
     function = re.search(r"(?m)^show_menu\(\) \{\n", text)
     if not function:
         return None, "could not locate show_menu() in x-ui.sh", 0
@@ -327,7 +354,6 @@ def localize_menu(text: str) -> tuple[str | None, str, int]:
 
 
 def translate_lines(text: str, dictionary: dict[str, str]) -> tuple[str, int]:
-    """Replace whole lines that the dictionary knows; everything else is kept."""
     output: list[str] = []
     translated = 0
     for line in text.split("\n"):
@@ -340,65 +366,6 @@ def translate_lines(text: str, dictionary: dict[str, str]) -> tuple[str, int]:
     return "\n".join(output), translated
 
 
-def relayout_box(text: str, function_name: str) -> tuple[str, int]:
-    """Re-pad a `│ ... │` box (show_usage) so Chinese labels keep the border."""
-    start = re.search(r"(?m)^" + re.escape(function_name) + r"\(\) \{\n", text)
-    if not start:
-        return text, 0
-    end = text.find("\n}\n", start.end())
-    if end < 0:
-        return text, 0
-    body = text[start.end() : end]
-    width = 0
-    fixed = 0
-    output: list[str] = []
-    for line in body.split("\n"):
-        top = BOX_TOP_RE.search(line)
-        if top:
-            width = len(top.group(2)) + 2
-            output.append(line)
-            continue
-        if width and line.startswith(("│", "|")):
-            lead = line[0]
-            rest = line[1:].rstrip()
-            if rest.endswith(("│", "|")):
-                border = rest[-1]
-                rest = rest[:-1].rstrip()
-            else:
-                # Older translations dropped the right border while replacing
-                # the whole "- Label ... │" tail; put it back.
-                border = "│"
-            visible = ANSI_VAR_RE.sub("", rest)
-            pad = width - 2 - display_width(visible)
-            if pad < 0:
-                pad = 0
-            output.append(f"{lead}{rest}{' ' * pad}{border}")
-            fixed += 1
-            continue
-        output.append(line)
-    return text[: start.end()] + "\n".join(output) + text[end:], fixed
-
-
-def postprocess(text: str) -> tuple[str, list[str]]:
-    notes: list[str] = []
-
-    install_old = "bash <(curl -Ls https://raw.githubusercontent.com/kakbga/3x-ui/main/install.sh)"
-    install_new = "bash <(curl -Ls https://raw.githubusercontent.com/kakbga/3x-ui/main/install-cn.sh)"
-    if install_old in text:
-        text = text.replace(install_old, install_new, 1)
-        notes.append("install entry point -> install-cn.sh")
-    else:
-        notes.append("install entry point not found; left as upstream")
-
-    if UPDATE_MENU_RE.search(text):
-        text = UPDATE_MENU_RE.sub(lambda _match: UPDATE_MENU_CN, text, count=1)
-        notes.append("update_menu() updates x-ui-cn.sh")
-    else:
-        notes.append("update_menu() not found; left as upstream")
-
-    return text, notes
-
-
 def apply_extras(text: str) -> tuple[str, int]:
     applied = 0
     for english, chinese in EXTRA_TRANSLATIONS:
@@ -409,11 +376,98 @@ def apply_extras(text: str) -> tuple[str, int]:
     return text, applied
 
 
-def add_header(text: str) -> str:
+def relayout_boxes(text: str) -> tuple[str, int]:
+    """Re-pad every `│ ... │` box so Chinese labels keep the right border."""
+    lines = text.split("\n")
+    output: list[str] = []
+    fixed = 0
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        top = BOX_TOP_RE.search(line)
+        if not top:
+            output.append(line)
+            index += 1
+            continue
+        width = len(top.group(2)) + 2
+        output.append(line)
+        index += 1
+        while index < len(lines):
+            current = lines[index]
+            if BOX_BOTTOM_RE.search(current):
+                output.append(current)
+                index += 1
+                break
+            if current.startswith(("│", "|")):
+                lead = current[0]
+                rest = current[1:].rstrip()
+                if rest.endswith(("│", "|")):
+                    border = rest[-1]
+                    rest = rest[:-1].rstrip()
+                else:
+                    # Older translations dropped the right border while
+                    # replacing the whole "- Label ... │" tail; put it back.
+                    border = "│"
+                visible = ANSI_VAR_RE.sub("", rest)
+                pad = width - 2 - display_width(visible)
+                if pad < 0:
+                    pad = 0
+                output.append(f"{lead}{rest}{' ' * pad}{border}")
+                fixed += 1
+                index += 1
+                continue
+            output.append(current)
+            index += 1
+    return "\n".join(output), fixed
+
+
+def postprocess_xui(text: str) -> tuple[str, list[str]]:
+    notes: list[str] = []
+
+    install_old = "bash <(curl -Ls https://raw.githubusercontent.com/kakbga/3x-ui/main/install.sh)"
+    install_new = "bash <(curl -Ls https://raw.githubusercontent.com/kakbga/3x-ui/main/install-cn.sh)"
+    if install_old in text:
+        text = text.replace(install_old, install_new)
+        notes.append("install entry point -> install-cn.sh")
+    else:
+        notes.append("install entry point not found; left as upstream")
+
+    legacy_old = "https://raw.githubusercontent.com/kakbga/3x-ui/v$tag_version/install.sh"
+    legacy_new = "https://raw.githubusercontent.com/kakbga/3x-ui/main/install-cn.sh"
+    if legacy_old in text:
+        text = text.replace(legacy_old, legacy_new, 1)
+        notes.append("legacy install -> install-cn.sh")
+
+    if UPDATE_MENU_RE.search(text):
+        text = UPDATE_MENU_RE.sub(lambda _match: UPDATE_MENU_CN, text, count=1)
+        notes.append("update_menu() updates x-ui-cn.sh")
+    else:
+        notes.append("update_menu() not found; left as upstream")
+
+    return text, notes
+
+
+def postprocess_install(text: str) -> tuple[str, list[str]]:
+    notes: list[str] = []
+    # The official installer fetches the fork's menu script and installs it as
+    # /usr/bin/x-ui. For the Chinese copy that script is x-ui-cn.sh, so the
+    # installed management menu is Chinese too.
+    old = "https://raw.githubusercontent.com/kakbga/3x-ui/${script_ref}/x-ui.sh"
+    new = "https://raw.githubusercontent.com/kakbga/3x-ui/main/x-ui-cn.sh"
+    if old in text:
+        text = text.replace(old, new, 1)
+        notes.append("installs x-ui-cn.sh as /usr/bin/x-ui")
+    else:
+        notes.append("x-ui.sh fetch URL not found; left as upstream")
+    return text, notes
+
+
+def add_header(text: str, output: str) -> str:
     header = (
-        "# 本文件是官方 x-ui.sh 的完整中文副本，由 tools/localize-shell-scripts.py 生成。\n"
+        f"# 本文件是官方 {output.replace('-cn', '')} 的完整中文副本，"
+        "由 tools/localize-shell-scripts.py 生成。\n"
         f"# {HEADER_MARKER}：请勿手工修改；上游更新后由同步工作流重新生成。\n"
-        "# 官方仓库脚本 x-ui.sh 保持英文原版，供 CI 回归测试使用。\n"
+        "# 官方仓库脚本保持英文原版，供 CI 回归测试使用。\n"
     )
     newline = text.find("\n")
     if newline < 0:
@@ -444,79 +498,95 @@ def load_dictionary(path: Path) -> dict[str, str]:
     return data
 
 
-def generate(source: Path, dictionary: dict[str, str]) -> tuple[str, dict[str, object]]:
+def generate(
+    source: Path,
+    dictionary: dict[str, str],
+    kind: str,
+    output: str,
+) -> tuple[str, dict[str, object]]:
     original = source.read_text(encoding="utf-8")
     text, translated = translate_lines(original, dictionary)
     text, extras = apply_extras(text)
-    text, menu_message, menu_count = localize_menu(text)
-    if text is None:
-        raise RuntimeError(menu_message)
-    text, box_fixed = relayout_box(text, "show_usage")
-    text, notes = postprocess(text)
-    text = add_header(text)
     stats: dict[str, object] = {
         "translated_lines": translated,
         "extra_fragments": extras,
-        "menu_message": menu_message,
-        "menu_entries": menu_count,
-        "usage_box_lines": box_fixed,
-        "notes": notes,
     }
+    if kind == "xui":
+        text, menu_message, menu_count = localize_menu(text)
+        if text is None:
+            raise RuntimeError(menu_message)
+        text, box_fixed = relayout_boxes(text)
+        text, notes = postprocess_xui(text)
+        stats["menu_message"] = menu_message
+        stats["menu_entries"] = menu_count
+        stats["usage_box_lines"] = box_fixed
+    else:
+        text, box_fixed = relayout_boxes(text)
+        text, notes = postprocess_install(text)
+        stats["usage_box_lines"] = box_fixed
+    stats["notes"] = notes
+    text = add_header(text, output)
     return text, stats
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate the full Chinese copy (x-ui-cn.sh) of x-ui.sh.",
+        description="Generate install-cn.sh and x-ui-cn.sh from the English sources.",
     )
-    parser.add_argument("--check", action="store_true", help="verify the copy is up to date")
+    parser.add_argument("--check", action="store_true", help="verify the copies are up to date")
     parser.add_argument("source_dir", nargs="?", default=".")
     parser.add_argument("output_dir", nargs="?")
     args = parser.parse_args()
 
     source_dir = Path(args.source_dir)
     output_dir = Path(args.output_dir) if args.output_dir else source_dir
-    source = source_dir / SOURCE_NAME
-    if not source.is_file():
-        print(f"error: {source} not found", file=sys.stderr)
-        return 2
+    tool_dir = Path(__file__).resolve().parent
 
-    dictionary_path = Path(__file__).with_name(DICTIONARY_NAME)
-    if not dictionary_path.is_file():
-        print(f"error: {dictionary_path} not found", file=sys.stderr)
-        return 2
-    dictionary = load_dictionary(dictionary_path)
+    stale: list[str] = []
+    for source_name, output_name, dictionary_name, kind in TARGETS:
+        source = source_dir / source_name
+        if not source.is_file():
+            print(f"error: {source} not found", file=sys.stderr)
+            return 2
+        dictionary_path = tool_dir / dictionary_name
+        if not dictionary_path.is_file():
+            print(f"error: {dictionary_path} not found", file=sys.stderr)
+            return 2
+        dictionary = load_dictionary(dictionary_path)
+        try:
+            generated, stats = generate(source, dictionary, kind, output_name)
+        except RuntimeError as error:
+            print(f"::warning file={source_name}::{error}; leaving {output_name} untouched")
+            return 1
+        output = output_dir / output_name
+        if args.check:
+            if output.is_file() and output.read_text(encoding="utf-8") == generated:
+                print(f"{output_name}: up to date")
+            else:
+                print(f"{output_name}: stale; run tools/localize-shell-scripts.py", file=sys.stderr)
+                stale.append(output_name)
+            continue
 
-    try:
-        generated, stats = generate(source, dictionary)
-    except RuntimeError as error:
-        print(f"::warning file={SOURCE_NAME}::{error}; leaving {OUTPUT_NAME} untouched")
-        return 1
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output.write_text(generated, encoding="utf-8", newline="\n")
+        leftovers = remaining_english_display_lines(generated)
+        print(
+            f"{output_name}: {stats['translated_lines']} translated lines, "
+            f"{stats['extra_fragments']} extra fragments"
+            + (
+                f", {stats['menu_message']}, {stats['usage_box_lines']} usage-box lines padded"
+                if kind == "xui"
+                else ""
+            )
+        )
+        for note in stats["notes"]:
+            print(f"  - {note}")
+        if leftovers:
+            print(f"  - {len(leftovers)} display line(s) still English (upstream changed them)")
+            for line in leftovers[:5]:
+                print(f"      {line[:110]}")
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output = output_dir / OUTPUT_NAME
-
-    if args.check:
-        if output.is_file() and output.read_text(encoding="utf-8") == generated:
-            print(f"{OUTPUT_NAME}: up to date")
-            return 0
-        print(f"{OUTPUT_NAME}: stale; run tools/localize-shell-scripts.py", file=sys.stderr)
-        return 1
-
-    output.write_text(generated, encoding="utf-8", newline="\n")
-    leftovers = remaining_english_display_lines(generated)
-    print(
-        f"{OUTPUT_NAME}: {stats['translated_lines']} translated lines, "
-        f"{stats['extra_fragments']} extra fragments, "
-        f"{stats['menu_message']}, {stats['usage_box_lines']} usage-box lines padded"
-    )
-    for note in stats["notes"]:
-        print(f"  - {note}")
-    if leftovers:
-        print(f"  - {len(leftovers)} display line(s) still English (upstream changed them)")
-        for line in leftovers[:5]:
-            print(f"      {line[:110]}")
-    return 0
+    return 1 if stale else 0
 
 
 if __name__ == "__main__":
