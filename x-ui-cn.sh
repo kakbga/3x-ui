@@ -251,11 +251,11 @@ ip_ssl_prepare_listener() {
         fi
     done < <("$acme" --version 2> /dev/null)
     if [[ -z "$version" ]]; then
-        printf 'Dual-stack IP certificates require acme.sh 3.1.5 or newer. Upgrade acme.sh and retry; the confirmed IPv6 was not omitted.\n' >&2
+        printf '双栈 IP 证书需要 acme.sh 3.1.5 或更高版本。请升级 acme.sh 后重试；已确认的 IPv6 地址不会被丢弃。\n' >&2
         return 1
     fi
     if ! ip_ssl_dual_stack_probe "$port"; then
-        printf 'Cannot serve HTTP-01 over both IPv4 and IPv6 on port %s. Check socat, IPv6 support and port conflicts. No certificate request was sent.\n' "$port" >&2
+        printf '无法在端口 %s 上同时通过 IPv4 和 IPv6 提供 HTTP-01 验证。请检查 socat、IPv6 支持与端口冲突。未发送证书申请。\n' "$port" >&2
         return 1
     fi
     # Consumed as an array by the standalone installer and menu entry points.
@@ -273,7 +273,7 @@ ip_ssl_enable_openrc_cron() {
     [[ "$1" == alpine ]] || return 0
     if rc-service crond status >/dev/null 2>&1; then return 0; fi
     if ! rc-update add dcron default || ! rc-service dcron start; then
-        printf 'Could not enable the OpenRC cron service for IP certificate renewal.\n' >&2
+        printf '无法为 IP 证书续期启用 OpenRC cron 服务。\n' >&2
         return 1
     fi
 }
@@ -288,7 +288,7 @@ ip_ssl_link() {
 
 ip_ssl_lock() {
     local dir="$1" state="$1/.xui-ip-ssl"
-    command -v flock >/dev/null || { printf 'IP certificates require flock. Install it and retry.\n' >&2; return 1; }
+    command -v flock >/dev/null || { printf 'IP 证书需要 flock，请安装后重试。\n' >&2; return 1; }
     umask 077
     mkdir -p -- "$dir" || return 1
     [[ -d "$dir" && ! -L "$dir" && -O "$dir" ]] || return 1
@@ -357,7 +357,7 @@ ip_ssl_retire_legacy() {
     # A scheduled runner must be able to restore retired entries after SIGKILL.
     ip_ssl_schedule "$state" "${acme%/*}" || return 1
     if ip_ssl_legacy_busy "$acme"; then
-        printf 'Wait for the existing acme.sh command to finish, then retry IP certificate setup.\n' >&2
+        printf '请等待现有的 acme.sh 命令结束后再重试 IP 证书配置。\n' >&2
         return 1
     fi
     for name in "${retire[@]}"; do
@@ -367,7 +367,7 @@ ip_ssl_retire_legacy() {
             mv -T -- "$home/$name" "$home/.xui-retired-$gen-$name" || return 1
     done
     if ip_ssl_legacy_busy "$acme"; then
-        printf 'An existing acme.sh command started during migration. Retry IP certificate setup after it exits.\n' >&2
+        printf '迁移期间有 acme.sh 命令启动，请等它结束后再重试 IP 证书配置。\n' >&2
         return 1
     fi
 }
@@ -377,18 +377,18 @@ ip_ssl_recover() {
     local gen home='' current='' entry held file name failed=0 previous=''
     # These directories are unpublished work or journals already detached from recovery.
     if ! rm -rf -- "$state/pending-init" "$state/pending-cleanup"; then
-        printf 'Could not remove disposable IP certificate files at %s.\n' "$state" >&2
+        printf '无法删除 %s 处的临时 IP 证书文件。\n' "$state" >&2
         return 1
     fi
     [[ -e "$pending" || -L "$pending" ]] || return 0
     if [[ ! -d "$pending" || -L "$pending" || ! -f "$pending/generation" ]] ||
         ! IFS= read -r gen < "$pending/generation" || [[ ! "$gen" =~ ^gen\.[a-zA-Z0-9]+$ ]]; then
-        printf 'Invalid IP certificate generation journal. Keep recovery files at %s.\n' "$pending" >&2
+        printf 'IP 证书代际日志无效，请保留 %s 处的恢复文件。\n' "$pending" >&2
         return 1
     fi
     current=$(readlink -- "$state/current") || current=''
     if [[ -f "$pending/home" ]] && ! IFS= read -r home < "$pending/home"; then
-        printf 'Invalid ACME home in the IP certificate journal. Keep recovery files at %s.\n' "$pending" >&2
+        printf 'IP 证书日志中的 ACME 主目录无效，请保留 %s 处的恢复文件。\n' "$pending" >&2
         return 1
     fi
 
@@ -427,7 +427,7 @@ ip_ssl_recover() {
                 if [[ -e "$held" ]]; then
                     if [[ -e "$home/$entry" || -L "$home/$entry" ]] ||
                         ! mv -T -- "$held" "$home/$entry"; then
-                        printf 'ACME recovery copy remains at %s\n' "$held" >&2
+                        printf 'ACME 恢复副本仍保留在 %s\n' "$held" >&2
                         failed=1
                     fi
                 elif [[ ! -d "$home/$entry" ]]; then
@@ -438,17 +438,17 @@ ip_ssl_recover() {
         if ((!failed)); then rm -rf -- "${state:?}/${gen:?}" || failed=1; fi
     fi
     if ((failed)); then
-        printf 'IP certificate recovery could not complete. Keep recovery files at %s and retry after resolving the error.\n' "$pending" >&2
+        printf 'IP 证书恢复未能完成，请保留 %s 处的恢复文件，解决错误后重试。\n' "$pending" >&2
         return 1
     fi
     # Remove the journal from the recovery path before deleting any of its files.
     if ! rm -f -- "$state/staging/fullchain.pem" "$state/staging/privkey.pem" ||
         ! mv -T -- "$pending" "$state/pending-cleanup"; then
-        printf 'Could not detach the IP certificate journal at %s\n' "$pending" >&2
+        printf '无法分离 %s 处的 IP 证书日志\n' "$pending" >&2
         return 1
     fi
     if ! rm -rf -- "$state/pending-cleanup"; then
-        printf 'Could not remove the disposable IP certificate journal at %s\n' "$state/pending-cleanup" >&2
+        printf '无法删除 %s 处的临时 IP 证书日志\n' "$state/pending-cleanup" >&2
         return 1
     fi
 }
@@ -493,7 +493,7 @@ ip_ssl_reload() {
     local gen="$1" reload="$2"
     if sh -c "$reload" 9>&-; then
         rm -f -- "$gen/reload-pending" ||
-            printf 'Could not clear the IP certificate reload marker.\n' >&2
+            printf '无法清除 IP 证书重载标记。\n' >&2
     else
         printf '已有有效证书；面板重载失败，IP 证书任务会稍后重试。\n' >&2
     fi
@@ -509,7 +509,7 @@ ip_ssl_schedule() (
     if ! existing=$(LC_ALL=C crontab -l 2>&1); then
         case "$existing" in
             *"no crontab for "*|*"No such file or directory"*) existing='' ;;
-            *) printf 'Could not read crontab: %s\n' "$existing" >&2; return 1 ;;
+            *) printf '无法读取 crontab：%s\n' "$existing" >&2; return 1 ;;
         esac
     fi
     if grep -Fxq -- "$line" <<< "$existing"; then return 0; fi
@@ -607,11 +607,11 @@ ip_ssl_transaction() (
     rm -f -- "$stage/fullchain.pem" "$stage/privkey.pem" || return 1
     if ! "$acme" --installcert "${scope[@]}" --ecc -d "$ipv4" --key-file staging/privkey.pem \
         --fullchain-file staging/fullchain.pem --reloadcmd ""; then
-        printf 'Could not stage the IP certificate and key.\n' >&2
+        printf '无法暂存 IP 证书和私钥。\n' >&2
         return 1
     fi
     if ! ip_ssl_validate_pair "$stage/fullchain.pem" "$stage/privkey.pem" "$ipv4" "$ipv6"; then
-        printf 'Staged IP certificate failed SAN, validity or private-key checks.\n' >&2
+        printf '暂存的 IP 证书未通过 SAN、有效期或私钥校验。\n' >&2
         return 1
     fi
     cp -- "$stage/privkey.pem" "$work/privkey.pem" &&
@@ -669,19 +669,19 @@ ip_ssl_write_runner() {
     } > "$temp" && chmod 700 -- "$temp" && mv -Tf -- "$temp" "$state/renew-v1"; then
         return 0
     fi
-    rm -f -- "$temp" || printf 'Could not remove incomplete renewal helper %s\n' "$temp" >&2
+    rm -f -- "$temp" || printf '无法删除不完整的续期助手 %s\n' "$temp" >&2
     return 1
 }
 
 ip_ssl_issue_and_install() (
     local acme="$1" ipv4="$2" ipv6="$3" port="$4" dir="$5" reload="$6"
     if ! ip_ssl_ipv4 "$ipv4" || { [[ -n "$ipv6" ]] && ! ip_ssl_public_ipv6 "$ipv6"; }; then
-        printf 'Invalid IP certificate identifier; no ACME request was sent.\n' >&2
+        printf 'IP 证书标识无效，未发送 ACME 请求。\n' >&2
         return 1
     fi
     [[ "$port" =~ ^[0-9]{1,5}$ ]] && ((10#$port >= 1 && 10#$port <= 65535)) || return 1
     [[ "$acme" == /* && "$acme" != *[$'\n\r']* && "$dir" == /* && "$dir" != *[$'\n\r%']* ]] || return 1
-    command -v crontab >/dev/null || { printf 'IP certificate renewal requires crontab.\n' >&2; return 1; }
+    command -v crontab >/dev/null || { printf 'IP 证书续期需要 crontab。\n' >&2; return 1; }
     ip_ssl_lock "$dir" && dir=$(cd -- "$dir" && pwd -P) && acme=$(readlink -f -- "$acme") &&
         ip_ssl_recover "$dir" || return 1
     ip_ssl_prepare_listener "$acme" "$port" "$ipv6" &&
@@ -1027,7 +1027,7 @@ confirm_menu_webbasepath() {
         case "$answer" in
             [yY] | [yY][eE][sS]) return 0 ;;
             [nN] | [nN][oO] | '') return 1 ;;
-            *) echo 'Please answer yes or no (Enter defaults to No).' >&2 ;;
+            *) echo '请输入 yes 或 no（直接回车默认为 No）。' >&2 ;;
         esac
     done
 }
@@ -1054,9 +1054,9 @@ reset_webbasepath() {
     fi
 
     local selection config_webBasePath current_path saved_path settings_output
-    echo 'Choose Web Base Path configuration:'
-    echo '1. Generate a random Web Base Path'
-    echo '2. Set a custom Web Base Path'
+    echo '请选择面板访问路径的配置方式：'
+    echo '1. 生成随机访问路径'
+    echo '2. 自定义访问路径'
     echo '0. Cancel'
     while true; do
         if ! read -rp '请输入选项 [0-2]：' selection; then
@@ -1066,7 +1066,7 @@ reset_webbasepath() {
         case "$selection" in
             1)
                 if ! config_webBasePath=$(gen_random_string 18) || [[ ! "$config_webBasePath" =~ ^[A-Za-z0-9]{18}$ ]]; then
-                    echo 'Failed to generate a random Web Base Path.' >&2
+                    echo '生成随机访问路径失败。' >&2
                     return 1
                 fi
                 config_webBasePath=$(normalize_menu_webbasepath "$config_webBasePath") || return 1
@@ -1074,28 +1074,28 @@ reset_webbasepath() {
                 ;;
             2)
                 while true; do
-                    if ! IFS= read -rp 'Enter your custom Web Base Path: ' config_webBasePath; then
+                    if ! IFS= read -rp '请输入自定义访问路径： ' config_webBasePath; then
                         echo '操作已取消。'
                         return 0
                     fi
                     if config_webBasePath=$(normalize_menu_webbasepath "$config_webBasePath"); then
                         break
                     fi
-                    echo 'Invalid Web Base Path. Use letters, digits, hyphens or underscores in nonempty segments separated by single slashes.' >&2
+                    echo '访问路径无效：请使用字母、数字、连字符或下划线，各段之间用单个斜杠分隔。' >&2
                 done
                 break
                 ;;
             0) echo '操作已取消。'; return 0 ;;
-            *) echo 'Invalid selection. Choose 0, 1 or 2.' >&2 ;;
+            *) echo '选择无效，请输入 0、1 或 2。' >&2 ;;
         esac
     done
 
     if ! current_path=$(read_menu_webbasepath); then
-        echo 'Failed to read the current Web Base Path; no settings changed.' >&2
+        echo '读取当前访问路径失败，未修改任何设置。' >&2
         return 1
     fi
     if [[ "$current_path" == "$config_webBasePath" ]]; then
-        echo 'No change is necessary; this Web Base Path is already configured.'
+        echo '无需修改，该访问路径已配置。'
         return 0
     fi
     echo -e "面板访问路径将被设置为：${green}${config_webBasePath}${plain}"
@@ -1107,14 +1107,14 @@ reset_webbasepath() {
     if ! settings_output=$("${xui_folder}/x-ui" setting -webBasePath "${config_webBasePath}" 2>&1) ||
         ! grep -Fxq 'Base URI path set successfully' <<< "$settings_output"; then
         printf '%s\n' "$settings_output" >&2
-        echo 'Failed to update the Web Base Path; the panel was not restarted.' >&2
+        echo '更新访问路径失败，面板未重启。' >&2
         return 1
     fi
     if ! saved_path=$(read_menu_webbasepath) || [[ "$saved_path" != "$config_webBasePath" ]]; then
-        echo 'Could not verify the saved Web Base Path; the panel was not restarted.' >&2
+        echo '无法确认保存的访问路径，面板未重启。' >&2
         return 1
     fi
-    echo 'Web Base Path updated successfully.'
+    echo '访问路径更新成功。'
     echo -e "${green}请使用 ${config_webBasePath} 访问面板。${plain}"
     restart
 }
@@ -1952,7 +1952,7 @@ delete_ports() {
         done
 
         # Confirmation of deletion
-        echo "Deleted the specified ports:"
+        echo "已删除指定端口："
         for port in "${PORT_LIST[@]}"; do
             if [[ $port == *-* ]]; then
                 start_port=$(echo $port | cut -d'-' -f1)
@@ -2051,7 +2051,7 @@ run_geo_update() {
 
 update_geo() {
     echo -e "${green}\t1.${plain} Loyalsoldier（geoip.dat、geosite.dat）"
-    echo -e "${green}\t2.${plain} FDeghy (geoip_IR.dat, geosite_IR.dat)"
+    echo -e "${green}\t2.${plain} FDeghy（geoip_IR.dat、geosite_IR.dat）"
     echo -e "${green}\t3.${plain} runetfreedom（geoip_RU.dat、geosite_RU.dat）"
     echo -e "${green}\t4.${plain} 全部"
     echo -e "${green}\t0.${plain} 返回主菜单"
@@ -3007,7 +3007,7 @@ iplimit_main() {
             show_menu
             ;;
         1)
-            echo "IP Limit bans apply host-wide and can interrupt other clients behind a shared relay."
+            echo "IP 限制封禁作用于整台主机，可能影响共享中转后面的其他客户端。"
             confirm "Enable IP Limit and restart the running panel to apply the choice?" "n"
             if [[ $? == 0 ]]; then
                 install_iplimit
@@ -3151,7 +3151,7 @@ setup_fail2ban_for_lifecycle() {
     if [[ -z "$choice" ]]; then
         choice=false
         if [[ "$mode" == "install" && "${NONINTERACTIVE:-1}" == "0" ]]; then
-            echo "IP Limit bans apply host-wide and can interrupt other clients behind a shared relay."
+            echo "IP 限制封禁作用于整台主机，可能影响共享中转后面的其他客户端。"
             if confirm "Install Fail2ban and enable IP Limit?" "n"; then
                 choice=true
             fi
@@ -3159,7 +3159,7 @@ setup_fail2ban_for_lifecycle() {
     fi
     persist_fail2ban_preference "$choice" || return 1
     if [[ "$choice" == "false" ]]; then
-        echo "IP Limit enforcement is opted out."
+        echo "已选择不启用 IP 限制。"
         return 0
     fi
     if command -v fail2ban-client > /dev/null 2>&1 && iplimit_jail_configured; then
@@ -3387,7 +3387,7 @@ remove_iplimit() {
                     *) false ;;
                 esac || LOGE "无法卸载 Fail2ban。"
             elif [[ "$num" == "2" ]]; then
-                echo "Keeping Fail2ban because other jails are present or its configuration could not be verified."
+                echo "检测到其它 jail 或无法验证配置，保留 Fail2ban。"
             fi
             if check_status; then restart 0; fi
             echo -e "${green}已移除 IP 限制，后续更新会保留此选择。${plain}\n"

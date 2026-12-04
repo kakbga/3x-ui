@@ -256,6 +256,110 @@ EXTRA_TRANSLATIONS = (
         r"CA revocation failed. Removing local renewal state and files.\n",
         r"CA 吊销失败，正在清理本地续期状态与文件。\n",
     ),
+    # Web Base Path submenu and the remaining x-ui messages.
+    ("Please answer yes or no (Enter defaults to No).", "请输入 yes 或 no（直接回车默认为 No）。"),
+    ("Choose Web Base Path configuration:", "请选择面板访问路径的配置方式："),
+    ("1. Generate a random Web Base Path", "1. 生成随机访问路径"),
+    ("2. Set a custom Web Base Path", "2. 自定义访问路径"),
+    ("Failed to generate a random Web Base Path.", "生成随机访问路径失败。"),
+    ("Enter your custom Web Base Path: ", "请输入自定义访问路径： "),
+    (
+        "Invalid Web Base Path. Use letters, digits, hyphens or underscores in nonempty segments separated by single slashes.",
+        "访问路径无效：请使用字母、数字、连字符或下划线，各段之间用单个斜杠分隔。",
+    ),
+    ("Invalid selection. Choose 0, 1 or 2.", "选择无效，请输入 0、1 或 2。"),
+    (
+        "Failed to read the current Web Base Path; no settings changed.",
+        "读取当前访问路径失败，未修改任何设置。",
+    ),
+    (
+        "No change is necessary; this Web Base Path is already configured.",
+        "无需修改，该访问路径已配置。",
+    ),
+    (
+        "Failed to update the Web Base Path; the panel was not restarted.",
+        "更新访问路径失败，面板未重启。",
+    ),
+    (
+        "Could not verify the saved Web Base Path; the panel was not restarted.",
+        "无法确认保存的访问路径，面板未重启。",
+    ),
+    ("Web Base Path updated successfully.", "访问路径更新成功。"),
+    ("Deleted the specified ports:", "已删除指定端口："),
+    ("FDeghy (geoip_IR.dat, geosite_IR.dat)", "FDeghy（geoip_IR.dat、geosite_IR.dat）"),
+    (
+        "IP Limit bans apply host-wide and can interrupt other clients behind a shared relay.",
+        "IP 限制封禁作用于整台主机，可能影响共享中转后面的其他客户端。",
+    ),
+    ("IP Limit enforcement is opted out.", "已选择不启用 IP 限制。"),
+    (
+        "Keeping Fail2ban because other jails are present or its configuration could not be verified.",
+        "检测到其它 jail 或无法验证配置，保留 Fail2ban。",
+    ),
+    # install.sh messages that the Go tests also pin in the English source.
+    ("Invalid port. Enter a number between 1 and 65535.", "端口无效，请输入 1-65535 之间的数字。"),
+    (
+        "Failed to configure panel settings; installation aborted.",
+        "配置面板设置失败，安装已中止。",
+    ),
+    # IP-certificate helper diagnostics.
+    (
+        r"Dual-stack IP certificates require acme.sh 3.1.5 or newer. Upgrade acme.sh and retry; the confirmed IPv6 was not omitted.\n",
+        r"双栈 IP 证书需要 acme.sh 3.1.5 或更高版本。请升级 acme.sh 后重试；已确认的 IPv6 地址不会被丢弃。\n",
+    ),
+    (
+        r"Cannot serve HTTP-01 over both IPv4 and IPv6 on port %s. Check socat, IPv6 support and port conflicts. No certificate request was sent.\n",
+        r"无法在端口 %s 上同时通过 IPv4 和 IPv6 提供 HTTP-01 验证。请检查 socat、IPv6 支持与端口冲突。未发送证书申请。\n",
+    ),
+    (
+        r"Could not enable the OpenRC cron service for IP certificate renewal.\n",
+        r"无法为 IP 证书续期启用 OpenRC cron 服务。\n",
+    ),
+    (r"IP certificates require flock. Install it and retry.\n", r"IP 证书需要 flock，请安装后重试。\n"),
+    (
+        r"Wait for the existing acme.sh command to finish, then retry IP certificate setup.\n",
+        r"请等待现有的 acme.sh 命令结束后再重试 IP 证书配置。\n",
+    ),
+    (
+        r"An existing acme.sh command started during migration. Retry IP certificate setup after it exits.\n",
+        r"迁移期间有 acme.sh 命令启动，请等它结束后再重试 IP 证书配置。\n",
+    ),
+    (
+        r"Could not remove disposable IP certificate files at %s.\n",
+        r"无法删除 %s 处的临时 IP 证书文件。\n",
+    ),
+    (
+        r"Invalid IP certificate generation journal. Keep recovery files at %s.\n",
+        r"IP 证书代际日志无效，请保留 %s 处的恢复文件。\n",
+    ),
+    (
+        r"Invalid ACME home in the IP certificate journal. Keep recovery files at %s.\n",
+        r"IP 证书日志中的 ACME 主目录无效，请保留 %s 处的恢复文件。\n",
+    ),
+    (r"ACME recovery copy remains at %s\n", r"ACME 恢复副本仍保留在 %s\n"),
+    (
+        r"IP certificate recovery could not complete. Keep recovery files at %s and retry after resolving the error.\n",
+        r"IP 证书恢复未能完成，请保留 %s 处的恢复文件，解决错误后重试。\n",
+    ),
+    (r"Could not detach the IP certificate journal at %s\n", r"无法分离 %s 处的 IP 证书日志\n"),
+    (
+        r"Could not remove the disposable IP certificate journal at %s\n",
+        r"无法删除 %s 处的临时 IP 证书日志\n",
+    ),
+    (r"Could not clear the IP certificate reload marker.\n", r"无法清除 IP 证书重载标记。\n"),
+    (r"Could not read crontab: %s\n", r"无法读取 crontab：%s\n"),
+    (r"Could not stage the IP certificate and key.\n", r"无法暂存 IP 证书和私钥。\n"),
+    (
+        r"Staged IP certificate failed SAN, validity or private-key checks.\n",
+        r"暂存的 IP 证书未通过 SAN、有效期或私钥校验。\n",
+    ),
+    (r"Could not remove incomplete renewal helper %s\n", r"无法删除不完整的续期助手 %s\n"),
+    (
+        r"Invalid IP certificate identifier; no ACME request was sent.\n",
+        r"IP 证书标识无效，未发送 ACME 请求。\n",
+    ),
+    (r"Invalid IP certificate identifier.\n", r"IP 证书标识无效。\n"),
+    (r"IP certificate renewal requires crontab.\n", r"IP 证书续期需要 crontab。\n"),
 )
 
 UPDATE_MENU_CN = '''update_menu() {
