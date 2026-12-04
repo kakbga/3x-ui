@@ -201,6 +201,23 @@ EXTRA_TRANSLATIONS = (
         "无法用 ${XUI_ACME_EMAIL} 注册 Let's Encrypt，继续安装（不带邮箱）。",
     ),
     ("Please use a newer version (at least v1.0.0).", "请使用较新版本（至少 v1.0.0）。"),
+    ("Port $port is already in use. Choose another panel port.", "端口 $port 已被占用，请换一个面板端口。"),
+    (
+        "This release does not support the persistent IP Limit setup policy. Skipping automatic setup.",
+        "此版本不支持持久化 IP 限制策略，跳过自动配置。",
+    ),
+    (
+        "Fail2ban setup did not finish. Use the IP Limit menu to check its configuration.",
+        "Fail2ban 配置未完成，请到「IP 限制」菜单检查配置。",
+    ),
+    (
+        "Failed to fetch x-ui version, it may be due to GitHub API restrictions, please try it later",
+        "获取 x-ui 版本失败，可能是 GitHub API 限制，请稍后重试。",
+    ),
+    (
+        "ERROR: Database migration failed; stopping installation.",
+        "错误：数据库迁移失败，正在停止安装。",
+    ),
     # Interactive prompts of the embedded IP-certificate helper. These strings
     # carry shell-escaped \n, so the fragments are raw strings.
     (r"Detecting public IPv6 addresses...\n", r"正在检测公网 IPv6 地址…\n"),

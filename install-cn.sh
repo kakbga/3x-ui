@@ -797,7 +797,7 @@ select_panel_port() {
         if ! port=$(normalize_panel_port "$port"); then
             echo 'Invalid port. Enter a number between 1 and 65535.' >&2
         elif is_port_in_use "$port"; then
-            echo "Port $port is already in use. Choose another panel port." >&2
+            echo "端口 $port 已被占用，请换一个面板端口。" >&2
         else
             echo "面板端口：$port" >&2
             printf '%s\n' "$port"
@@ -2086,11 +2086,11 @@ load_xui_env() {
 # Delegate only to releases that can honor and persist the administrator's choice.
 setup_fail2ban() {
     if [[ ! -x /usr/bin/x-ui ]] || ! grep -Fq 'setup_fail2ban_for_lifecycle()' /usr/bin/x-ui; then
-        echo -e "${yellow}This release does not support the persistent IP Limit setup policy. Skipping automatic setup.${plain}"
+        echo -e "${yellow}此版本不支持持久化 IP 限制策略，跳过自动配置。${plain}"
         return 0
     fi
     if ! /usr/bin/x-ui setup-fail2ban "${1:-install}"; then
-        echo -e "${yellow}Fail2ban setup did not finish. Use the IP Limit menu to check its configuration.${plain}"
+        echo -e "${yellow}Fail2ban 配置未完成，请到「IP 限制」菜单检查配置。${plain}"
     fi
     return 0
 }
@@ -2351,7 +2351,7 @@ install_x-ui() {
     if [ $# == 0 ]; then
         tag_version=$(resolve_latest_tag)
         if [[ ! -n "$tag_version" ]]; then
-            echo -e "${red}Failed to fetch x-ui version, it may be due to GitHub API restrictions, please try it later${plain}"
+            echo -e "${red}获取 x-ui 版本失败，可能是 GitHub API 限制，请稍后重试。${plain}"
             exit 1
         fi
         echo -e "获取到 x-ui 版本：${tag_version}，正在开始安装…"
@@ -2549,7 +2549,7 @@ install_x-ui() {
     mkdir -p /var/log/x-ui
     config_after_install
     if ! "${xui_folder}/x-ui" migrate; then
-        echo -e "${red}ERROR: Database migration failed; stopping installation.${plain}" >&2
+        echo -e "${red}错误：数据库迁移失败，正在停止安装。${plain}" >&2
         exit 1
     fi
     setup_fail2ban "$fail2ban_mode"
