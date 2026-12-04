@@ -11,6 +11,7 @@
 *.log
 
 # Ignore temporary files
+__pycache__/
 tmp/
 *.tar.gz
 
