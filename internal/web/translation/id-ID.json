@@ -1247,6 +1247,7 @@
       "hostRulesSaved": "Host rules updated for {name}."
     },
     "nodes": {
+      "configSyncPending": "Sinkronisasi konfigurasi tertunda",
       "restartXray": "Mulai ulang Xray",
       "restartPanel": "Mulai ulang panel",
       "restartConfirmTitle": "Mulai ulang {name}?",
