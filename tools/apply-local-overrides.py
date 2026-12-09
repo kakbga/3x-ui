@@ -347,6 +347,25 @@ def use_fork_docker_image() -> None:
         text = text.replace("hsanaeii/3x-ui", "lqutyy/3x-ui")
         if "mhsanaei/3x-ui" in text:
             raise RuntimeError("Failed to replace the image name in docker.yml")
+
+        # Keep the multi-arch build fast: the QEMU-emulated legacy platforms
+        # (arm/v6, arm/v7, 386) dominated the runtime, and the GitHub Actions
+        # build cache makes tag rebuilds much faster.
+        text = text.replace(
+            "platforms: linux/amd64,linux/arm64/v8,linux/arm/v7,linux/arm/v6,linux/386",
+            "platforms: linux/amd64,linux/arm64/v8",
+        )
+        if "cache-from: type=gha" not in text:
+            text = text.replace(
+                "          push: true\n",
+                "          push: true\n"
+                "          pull: true\n"
+                "          cache-from: type=gha,scope=xui-docker\n"
+                "          cache-to: type=gha,mode=max,scope=xui-docker\n",
+                1,
+            )
+        if "cache-from: type=gha" not in text:
+            raise RuntimeError("docker.yml does not use the buildx GHA cache")
         write(path, text)
 
     # The image installs the menu script as /usr/bin/x-ui; use the Chinese copy
