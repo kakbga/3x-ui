@@ -206,6 +206,9 @@ var defaultValueMap = map[string]string{
 	"subUpdates":                  "12",
 	"subRateLimitEnable":          "false",
 	"subRateLimit":                "60",
+	"subLeakAlertEnable":          "false",
+	"subLeakAlertMaxIPs":          "5",
+	"subLeakAlertWindowHours":     "24",
 	"subEncrypt":                  "true",
 	"subURI":                      "",
 	"subJsonPath":                 "/json/",
@@ -660,51 +663,53 @@ func (s *SettingService) SetPanelOutbound(tag string) error {
 	return s.setString("panelOutbound", tag)
 }
 
-// PanelEgressProxyURL resolves the loopback SOCKS bridge that the generated
-// config exposes when a panel outbound is configured (see injectPanelEgress).
-// It returns "" — meaning a direct connection — when the feature is off or
-// the bridge is not present in the running core yet.
-func (s *SettingService) PanelEgressProxyURL() string {
+// PanelEgressProxyURL resolves the panel's loopback SOCKS bridge (see injectPanelEgress). "" means a
+// direct connection: no pin, or no bridge yet. A pin to a disabled outbound is an error instead.
+func (s *SettingService) PanelEgressProxyURL() (string, error) {
 	tag, err := s.GetPanelOutbound()
-	if err != nil || tag == "" {
-		return ""
+	if err != nil {
+		return "", fmt.Errorf("cannot tell whether the panel is pinned to an outbound: %w", err)
 	}
-	proc := XrayProcess()
-	if proc == nil || !proc.IsRunning() {
-		logger.Warning("panel outbound [", tag, "] is set but Xray is not running, using a direct connection")
-		return ""
+	if tag == "" {
+		return "", nil
 	}
-	cfg := proc.GetConfig()
-	if cfg == nil {
-		return ""
-	}
-	for i := range cfg.InboundConfigs {
-		if cfg.InboundConfigs[i].Tag == PanelEgressInboundTag {
-			return fmt.Sprintf("socks5://127.0.0.1:%d", cfg.InboundConfigs[i].Port)
-		}
-	}
-	logger.Warning("panel outbound [", tag, "] is set but the egress bridge is not in the running config, using a direct connection")
-	return ""
+	return egressBridgeURL("panel outbound", PanelEgressInboundTag, tag)
 }
 
-func (s *SettingService) NodeEgressProxyURL(nodeID int) string {
-	tag := NodeEgressInboundTag(nodeID)
+// NodeEgressProxyURL is PanelEgressProxyURL for the outbound a node is pinned to.
+func (s *SettingService) NodeEgressProxyURL(nodeID int, outboundTag string) (string, error) {
+	return egressBridgeURL("node outbound", NodeEgressInboundTag(nodeID), outboundTag)
+}
+
+func egressBridgeURL(kind, bridge, tag string) (string, error) {
+	if err := refuseLostEgress(tag); err != nil {
+		return "", err
+	}
 	proc := XrayProcess()
 	if proc == nil || !proc.IsRunning() {
-		logger.Warning("node outbound [", tag, "] is set but Xray is not running, using a direct connection")
-		return ""
+		logger.Warning(kind, " [", tag, "] is set but Xray is not running, using a direct connection")
+		return "", nil
 	}
 	cfg := proc.GetConfig()
 	if cfg == nil {
-		return ""
+		return "", nil
 	}
 	for i := range cfg.InboundConfigs {
-		if cfg.InboundConfigs[i].Tag == tag {
-			return fmt.Sprintf("socks5://127.0.0.1:%d", cfg.InboundConfigs[i].Port)
+		if cfg.InboundConfigs[i].Tag == bridge {
+			return fmt.Sprintf("socks5://127.0.0.1:%d", cfg.InboundConfigs[i].Port), nil
 		}
 	}
-	logger.Warning("node outbound [", tag, "] is set but the egress bridge is not in the running config, using a direct connection")
-	return ""
+	logger.Warning(kind, " [", tag, "] is set but the egress bridge is not in the running config, using a direct connection")
+	return "", nil
+}
+
+type refusedTransport struct{ err error }
+
+func (r refusedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Body != nil {
+		_ = req.Body.Close()
+	}
+	return nil, r.err
 }
 
 // NewProxiedHTTPClient returns an HTTP client that routes the panel's own
@@ -712,7 +717,11 @@ func (s *SettingService) NodeEgressProxyURL(nodeID int) string {
 // SOCKS bridge in the running Xray). When the feature is off or the bridge
 // is unavailable it falls back to a direct client.
 func (s *SettingService) NewProxiedHTTPClient(timeout time.Duration) *http.Client {
-	proxyUrl := s.PanelEgressProxyURL()
+	proxyUrl, err := s.PanelEgressProxyURL()
+	if err != nil {
+		// The pinned outbound is disabled: fail every request rather than dial directly.
+		return &http.Client{Timeout: timeout, Transport: refusedTransport{err}}
+	}
 	client, err := netproxy.NewHTTPClient(proxyUrl, timeout)
 	if err != nil {
 		logger.Warningf("Invalid panel egress proxy %q, using direct connection: %v", proxyUrl, err)
@@ -1447,6 +1456,18 @@ func (s *SettingService) GetSubRateLimit() (int, error) {
 	return s.getInt("subRateLimit")
 }
 
+func (s *SettingService) GetSubLeakAlertEnable() (bool, error) {
+	return s.getBool("subLeakAlertEnable")
+}
+
+func (s *SettingService) GetSubLeakAlertMaxIPs() (int, error) {
+	return s.getInt("subLeakAlertMaxIPs")
+}
+
+func (s *SettingService) GetSubLeakAlertWindowHours() (int, error) {
+	return s.getInt("subLeakAlertWindowHours")
+}
+
 func (s *SettingService) GetExternalSubUserAgent() (string, error) {
 	value, err := s.getString("externalSubUserAgent")
 	if err != nil {
@@ -2028,12 +2049,15 @@ func (s *SettingService) UpdateAllSetting(allSetting *entity.AllSetting, clears 
 			if (key == externalTrafficInformIntervalKey && allSetting.TrafficInformInterval == 0) ||
 				(key == restartOnDepletedKey && allSetting.RestartOnClientDepleted == nil) ||
 				(key == subPageEnableKey && allSetting.SubPageEnable == nil) ||
+				(key == "subLeakAlertEnable" && allSetting.SubLeakAlertEnable == nil) ||
 				(key == subJsonDomainStrategyKey && allSetting.SubJsonDomainStrategy == "") ||
+				(key == "subLeakAlertMaxIPs" && allSetting.SubLeakAlertMaxIPs == 0) ||
+				(key == "subLeakAlertWindowHours" && allSetting.SubLeakAlertWindowHours == 0) ||
 				(key == nodeFetchTimeoutKey && allSetting.NodeTrafficFetchTimeout == 0) {
 				continue
 			}
 			fieldV := v.FieldByName(field.Name)
-			if key == restartOnDepletedKey || key == subPageEnableKey {
+			if key == restartOnDepletedKey || key == subPageEnableKey || key == "subLeakAlertEnable" {
 				fieldV = fieldV.Elem()
 			}
 			value := fmt.Sprint(fieldV.Interface())
