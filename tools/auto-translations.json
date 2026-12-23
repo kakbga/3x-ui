@@ -1,4 +1,1 @@
-{
-  "${green}✓ Let's Encrypt IP certificate configured successfully${plain}": "${green}✓ Let's Encrypt IP 证书配置成功${plain}",
-  "Certificate forcefully renewed for domain: $domain": "域名的证书已被强制续期：$domain"
-}
+{}
