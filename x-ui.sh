@@ -900,7 +900,7 @@ legacy_version() {
     fi
 
     echo "Downloading and installing panel version ${tag_version}..."
-    bash <(curl -Ls "https://raw.githubusercontent.com/mhsanaei/3x-ui/v${tag_version}/install.sh") "v${tag_version}"
+    bash <(curl -Ls "https://raw.githubusercontent.com/kakbga/3x-ui/v${tag_version}/install.sh") "v${tag_version}"
 }
 
 # Function to handle the deletion of the script file
