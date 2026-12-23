@@ -1,26 +1,4 @@
 {
-  "  - Validity: ~6 days (auto-renews via acme.sh cron)": "  - 有效期：约6天（通过acme.sh的cron任务自动续期）",
-  "${green}Certificate files installed successfully${plain}": "${green}证书文件已成功安装${plain}",
-  "${green}Certificate issued successfully, installing...${plain}": "${green}证书已成功签发，正在安装...${plain}",
-  "${green}Certificate valid for ~6 days, auto-renews via acme.sh cron job.${plain}": "${green}证书有效期约为6天，通过acme.sh的cron任务自动续期。${plain}",
-  "${green}Including IPv6 address: ${ipv6}${plain}": "${green}包括 IPv6 地址：${ipv6}${plain}",
-  "${green}Issuing IP certificate for ${ipv4}...${plain}": "${green}正在为 ${ipv4}...${plain} 签发 IP 证书",
-  "${green}\\t2.${plain} chocolate4u (geoip_IR.dat, geosite_IR.dat)": "${green}\\t2.${plain} chocolate4u (geoip_IR.dat, geosite_IR.dat)",
   "${green}✓ Let's Encrypt IP certificate configured successfully${plain}": "${green}✓ Let's Encrypt IP 证书配置成功${plain}",
-  "${red}Certificate files not found after installation${plain}": "${red}安装后未找到证书文件${plain}",
-  "${red}Failed to issue IP certificate${plain}": "${red}无法签发 IP 证书${plain}",
-  "${red}IPv4 address is required${plain}": "${red}必须提供 IPv4 地址${plain}",
-  "${red}Invalid IPv4 address: $ipv4${plain}": "${red}无效的 IPv4 地址：$ipv4${plain}",
-  "${red}✗ IP certificate setup failed. Please check port 80 is open.${plain}": "${red}✗ IP证书配置失败。请检查端口80是否已开放。${plain}",
-  "${yellow}Please ensure port ${WebPort} is reachable (or forwarded from external port 80)${plain}": "${yellow}请确保端口 ${WebPort} 可访问（或从外部端口 80 进行端口转发）${plain}",
-  "${yellow}acme.sh will automatically renew and reload x-ui before expiry.${plain}": "${yellow}acme.sh 将在到期前自动续期并重新加载 x-ui。${plain}",
-  "Certificate files installed successfully": "证书文件已成功安装",
-  "Certificate files not found after installation": "安装后未找到证书文件",
-  "Certificate forcefully renewed for domain: $domain": "域名的证书已被强制续期：$domain",
-  "Certificate issued successfully for IP: ${server_ip}": "已成功为 IP：${server_ip} 签发证书",
-  "Do you have an IPv6 address to include? (leave empty to skip): ": "您需要添加 IPv6 地址吗？（留空即跳过）： ",
-  "Failed to issue certificate for IP: ${server_ip}": "无法为 IP 地址 ${server_ip} 签发证书",
-  "Including IPv6 address: ${ipv6_addr}": "包含 IPv6 地址：${ipv6_addr}",
-  "Make sure port ${WebPort} is open and the server is accessible from the internet": "请确保端口 ${WebPort} 已开放，且服务器可通过互联网访问",
-  "Please enter the correct number [0-28]": "请输入正确的数字 [0-28]"
+  "Certificate forcefully renewed for domain: $domain": "域名的证书已被强制续期：$domain"
 }
