@@ -150,6 +150,28 @@ def point_scripts_at_fork() -> None:
         write(path, text)
 
 
+def point_update_test_expectation_at_fork() -> None:
+    """The upstream update test asserts the release download URL by owner.
+
+    The fork rewrites update.sh URLs to kakbga, so the new (#7755) assertion
+    must expect the fork's repository URL. Only this literal is changed; the
+    fake curl responses stay as upstream wrote them.
+    """
+    path = ROOT / "scripts_install_update_test.go"
+    if not path.is_file():
+        return
+    text = read(path)
+    old = "https://github.com/MHSanaei/3x-ui/releases/download/v3.8.0/x-ui-linux-"
+    new = "https://github.com/kakbga/3x-ui/releases/download/v3.8.0/x-ui-linux-"
+    if old in text:
+        write(path, text.replace(old, new))
+    elif new not in text:
+        print(
+            "warning: scripts_install_update_test.go release-URL expectation "
+            "not found; upstream may have changed it"
+        )
+
+
 def point_panel_at_fork() -> None:
     """Point the in-panel updater, the sidebar link and the version badge at the fork."""
     panel = ROOT / "internal/web/service/panel/panel.go"
@@ -334,6 +356,7 @@ def main() -> None:
     steps = (
         ("sponsor UI", remove_sponsor_ui),
         ("shell script URLs", point_scripts_at_fork),
+        ("update test URL expectation", point_update_test_expectation_at_fork),
         ("panel URL and version label", point_panel_at_fork),
         ("release workflow", customize_release_workflow),
         ("docker image", use_fork_docker_image),
