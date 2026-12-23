@@ -1,1 +1,3 @@
-{}
+{
+  "${red}GitHub API returned an unexpected x-ui version: ${tag_version}${plain}": "${red}GitHub API 返回了一个意外的 x-ui 版本：${tag_version}${plain}"
+}
