@@ -43,7 +43,7 @@ REQUIRED_ANCHORS = {
         "Database migration failed",
         "Failed to fetch x-ui version",
         "Failed to configure panel settings; installation aborted.",
-        'min_version="1.0.0"',
+        'min_version="2.3.5"',
     ),
     "update.sh": (
         "_fail() {",

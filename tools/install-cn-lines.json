@@ -60,7 +60,7 @@
 "                echo -e \"${red}Failed to install x-ui.service from GitHub (${script_ref}) -- the release tarball did not ship one either${plain}\"": "                echo -e \"${red}无法从 GitHub（${script_ref}）安装 x-ui.service，发布压缩包中也没有该文件。${plain}\"",
 "                echo -e \"${red}Invalid domain format: ${domain}. Please enter a valid domain name.${plain}\"": "                echo -e \"${red}域名格式无效：${domain}。请输入有效域名。${plain}\"",
 "                echo -e \"${red}Invalid port provided.${plain}\"": "                echo -e \"${red}提供的端口无效。${plain}\"",
-"                echo -e \"${red}Please use a newer version (at least v2.3.5). Exiting installation.${plain}\"": "                echo -e \"${red}请使用较新版本（至少 v1.0.0），安装程序即将退出。${plain}\"",
+"                echo -e \"${red}Please use a newer version (at least v2.3.5). Exiting installation.${plain}\"": "                echo -e \"${red}请使用较新版本（至少 v2.3.5），安装程序即将退出。${plain}\"",
 "                echo -e \"${red}Port ${WebPort} is busy; cannot proceed in non-interactive mode.${plain}\"": "                echo -e \"${red}端口 ${WebPort} 正忙，无法在非交互模式下继续。${plain}\"",
 "                echo -e \"${red}Port ${WebPort} is busy; cannot proceed.${plain}\"": "                echo -e \"${red}端口 ${WebPort} 正忙，无法继续。${plain}\"",
 "                echo -e \"${red}SSL certificate setup failed for domain mode.${plain}\"": "                echo -e \"${red}域名证书配置失败。${plain}\"",

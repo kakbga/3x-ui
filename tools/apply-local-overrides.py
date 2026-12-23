@@ -150,38 +150,6 @@ def point_scripts_at_fork() -> None:
         write(path, text)
 
 
-def lower_install_min_version() -> None:
-    """Accept this fork's v1.x tags when the installer is given an explicit tag.
-
-    Upstream refuses anything below v2.3.5; this fork publishes v1.x releases.
-    The no-argument "latest release" path skips this check, but `x-ui` menu
-    option 5 and `install-cn.sh <tag>` pass a tag explicitly, so the floor has
-    to match. This is a version constant plus the English sentence quoting it —
-    no message that the Go tests assert on.
-    """
-    path = ROOT / "install.sh"
-    text = read(path)
-    text = replace(
-        text,
-        'min_version="2.3.5"',
-        'min_version="1.0.0"',
-        path=path,
-        required=False,
-    )
-    text = replace(
-        text,
-        "Please use a newer version (at least v2.3.5).",
-        "Please use a newer version (at least v1.0.0).",
-        path=path,
-        required=False,
-    )
-    if 'min_version="1.0.0"' not in text:
-        raise RuntimeError('install.sh: the minimum supported tag was not lowered to v1.0.0')
-    if "at least v2.3.5" in text:
-        raise RuntimeError("install.sh: the minimum-version message still says v2.3.5")
-    write(path, text)
-
-
 def point_panel_at_fork() -> None:
     """Point the in-panel updater, the sidebar link and the version badge at the fork."""
     panel = ROOT / "internal/web/service/panel/panel.go"
@@ -366,7 +334,6 @@ def main() -> None:
     steps = (
         ("sponsor UI", remove_sponsor_ui),
         ("shell script URLs", point_scripts_at_fork),
-        ("installer minimum tag", lower_install_min_version),
         ("panel URL and version label", point_panel_at_fork),
         ("release workflow", customize_release_workflow),
         ("docker image", use_fork_docker_image),
