@@ -200,7 +200,7 @@ EXTRA_TRANSLATIONS = (
         "Could not register ${XUI_ACME_EMAIL} with Let's Encrypt; continuing without it.",
         "无法用 ${XUI_ACME_EMAIL} 注册 Let's Encrypt，继续安装（不带邮箱）。",
     ),
-    ("Please use a newer version (at least v1.0.0).", "请使用较新版本（至少 v1.0.0）。"),
+    ("Please use a newer version (at least v2.3.5).", "请使用较新版本（至少 v2.3.5）。"),
     ("Port $port is already in use. Choose another panel port.", "端口 $port 已被占用，请换一个面板端口。"),
     (
         "This release does not support the persistent IP Limit setup policy. Skipping automatic setup.",
