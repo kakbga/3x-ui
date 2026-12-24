@@ -945,6 +945,14 @@ uninstall() {
         rc-update del x-ui
         rm /etc/init.d/x-ui -f
     else
+        if [[ -e /etc/systemd/system/3x-ui-pg-maintenance.timer || -e /etc/systemd/system/3x-ui-pg-maintenance.service ]]; then
+            if [[ -f /usr/local/x-ui/scripts/install-postgres-maintenance.sh ]]; then
+                bash /usr/local/x-ui/scripts/install-postgres-maintenance.sh --uninstall || return 1
+            else
+                echo "在卸载 x-ui 之前，请先使用其主机安装程序移除 PostgreSQL 维护组件。" >&2
+                return 1
+            fi
+        fi
         systemctl stop x-ui
         systemctl disable x-ui
         rm ${xui_service}/x-ui.service -f

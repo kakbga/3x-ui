@@ -1,3 +1,4 @@
 {
-  "${red}GitHub API returned an unexpected x-ui version: ${tag_version}${plain}": "${red}GitHub API 返回了一个意外的 x-ui 版本：${tag_version}${plain}"
+  "${red}GitHub API returned an unexpected x-ui version: ${tag_version}${plain}": "${red}GitHub API 返回了一个意外的 x-ui 版本：${tag_version}${plain}",
+  "Remove PostgreSQL maintenance with its host installer before uninstalling x-ui.": "在卸载 x-ui 之前，请先使用其主机安装程序移除 PostgreSQL 维护组件。"
 }
