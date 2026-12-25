@@ -4,7 +4,6 @@
   "  - Enrolls the unprivileged xui-pg-maintenance runner, enables the 1-minute systemd timer,": "  - 注册无特权的 xui-pg-maintenance 运行程序，启用 1 分钟的 systemd 定时器，",
   "  - Installs matching pg_repack (>=1.5.3) and pgstattuple from configured apt sources if missing": "  - 如果缺少，则从配置的 apt 源安装相应的 pg_repack（>=1.5.3）和 pgstattuple",
   "  - Verifies the active local PostgreSQL target and restricted owner role": "  - 验证当前活动的本地 PostgreSQL 目标和受限所有者角色",
-  "  git pull && docker compose up -d --build": "  git pull && docker compose up -d --build",
   "${green}=== PostgreSQL Automatic Maintenance Setup ===${plain}": "${green}=== PostgreSQL 自动维护设置 ===${plain}",
   "${green}\\t11.${plain} ${green}Setup & Enable${plain} Automatic Maintenance": "${green}\\t11.${plain} ${green}设置与启用${plain} 自动维护",
   "${red}GitHub API returned an unexpected x-ui version: ${tag_version}${plain}": "${red}GitHub API 返回了一个意外的 x-ui 版本：${tag_version}${plain}",
