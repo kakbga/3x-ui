@@ -252,6 +252,10 @@ def translate_fragments(fragments: list[str], key: str) -> dict[str, str]:
                 continue
             if fragment.endswith(" ") and not restored.endswith(" "):
                 restored += " "
+            if restored.strip() == fragment.strip():
+                # DeepL returned the source unchanged (a command, a proper
+                # noun...). It is not a translation, so do not cache it.
+                continue
             if restored.strip():
                 result[fragment] = restored
     return result
