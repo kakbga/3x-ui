@@ -1,4 +1,25 @@
 {
+  "    verifies runner readiness, and enables automatic maintenance (preserving schedule, default 03:00)": "    验证运行程序是否就绪，并启用自动维护（保留计划，默认时间为 03:00）",
+  "  - Applies restricted owner-mode grants, data-directory helper, and minimal --x traversal ACLs": "  - 应用受限所有者模式授权、数据目录辅助程序以及最简化的 --x 遍历访问控制列表（ACL）",
+  "  - Enrolls the unprivileged xui-pg-maintenance runner, enables the 1-minute systemd timer,": "  - 注册无特权的 xui-pg-maintenance 运行程序，启用 1 分钟的 systemd 定时器，",
+  "  - Installs matching pg_repack (>=1.5.3) and pgstattuple from configured apt sources if missing": "  - 如果缺少，则从配置的 apt 源安装相应的 pg_repack（>=1.5.3）和 pgstattuple",
+  "  - Verifies the active local PostgreSQL target and restricted owner role": "  - 验证当前活动的本地 PostgreSQL 目标和受限所有者角色",
+  "  git pull && docker compose up -d --build": "  git pull && docker compose up -d --build",
+  "${green}=== PostgreSQL Automatic Maintenance Setup ===${plain}": "${green}=== PostgreSQL 自动维护设置 ===${plain}",
+  "${green}\\t11.${plain} ${green}Setup & Enable${plain} Automatic Maintenance": "${green}\\t11.${plain} ${green}设置与启用${plain} 自动维护",
   "${red}GitHub API returned an unexpected x-ui version: ${tag_version}${plain}": "${red}GitHub API 返回了一个意外的 x-ui 版本：${tag_version}${plain}",
-  "Remove PostgreSQL maintenance with its host installer before uninstalling x-ui.": "在卸载 x-ui 之前，请先使用其主机安装程序移除 PostgreSQL 维护组件。"
+  "${red}Invalid LibreSpeed release metadata${nc}": "${red}LibreSpeed 版本元数据无效${nc}",
+  "${yellow}No compaction is forced during setup; scheduled compaction runs only when thresholds are met.${plain}": "${yellow}在配置过程中不会强制执行压缩；计划的压缩操作仅在达到阈值时才会运行。${plain}",
+  "${yellow}This prepares local PostgreSQL 16-18 (Debian/Ubuntu with systemd) for optional${plain}": "${yellow}这将为本地 PostgreSQL 16-18（Debian/Ubuntu，带 systemd）做好准备，以便进行可选操作${plain}",
+  "${yellow}automatic public.clients compaction:${plain}": "${yellow}自动对 public.clients 进行压缩：${plain}",
+  "Continue with PostgreSQL automatic maintenance setup?": "是否继续进行 PostgreSQL 自动维护设置？",
+  "Maintenance setup script not found at ${setup_script}. Update x-ui first.": "在 ${setup_script} 处未找到维护配置脚本。请先更新 x-ui。",
+  "PostgreSQL automatic maintenance is configured and enabled.": "已配置并启用了 PostgreSQL 自动维护功能。",
+  "PostgreSQL automatic maintenance setup did not complete. Review the error above; no unsafe changes were forced.": "PostgreSQL 自动维护配置未完成。请查看上面的错误信息；未强制执行任何不安全的更改。",
+  "Remove PostgreSQL maintenance with its host installer before uninstalling x-ui.": "在卸载 x-ui 之前，请先使用其主机安装程序移除 PostgreSQL 维护组件。",
+  "Run this option as root (sudo x-ui).": "请以 root 用户身份运行此选项（sudo x-ui）。",
+  "This panel runs from a Docker image and cannot be updated in place.": "该面板基于 Docker 镜像运行，无法就地更新。",
+  "Update the image and recreate the container on the host:": "更新镜像并在主机上重新创建容器：",
+  "or, if you build the image from the repository:": "或者，如果你是从仓库构建镜像的话：",
+  "x-ui is not installed at ${xui_folder}/x-ui.": "x-ui 未安装在 ${xui_folder}/x-ui 路径下。"
 }
