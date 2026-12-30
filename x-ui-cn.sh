@@ -30,11 +30,11 @@ function LOGW() {
 is_port_in_use() {
     local port="$1"
     if command -v ss > /dev/null 2>&1; then
-        ss -ltn 2> /dev/null | awk -v p=":${port}$" '$4 ~ p {exit 0} END {exit 1}'
+        ss -ltn 2> /dev/null | awk -v p=":${port}$" '$4 ~ p {found = 1} END {exit !found}'
         return
     fi
     if command -v netstat > /dev/null 2>&1; then
-        netstat -lnt 2> /dev/null | awk -v p=":${port} " '$4 ~ p {exit 0} END {exit 1}'
+        netstat -lnt 2> /dev/null | awk -v p=":${port}$" '$4 ~ p {found = 1} END {exit !found}'
         return
     fi
     if command -v lsof > /dev/null 2>&1; then
@@ -284,10 +284,12 @@ ip_ssl_enable_openrc_cron() {
 
 # The public paths always resolve through one generation pointer after migration.
 ip_ssl_link() {
-    local state="$1" target="$2" link="$3"
-    rm -f -- "$state/pending/link" &&
-        ln -s -- "$target" "$state/pending/link" &&
-        mv -Tf -- "$state/pending/link" "$link"
+    # Stage beside current so uutils mv sees both relative links as directories.
+    local staged="$1/pending-link" target="$2" link="$3"
+    [[ ! -d "$link" || -L "$link" ]] || return 1
+    rm -f -- "$staged" &&
+        ln -s -- "$target" "$staged" &&
+        mv -Tf -- "$staged" "$link"
 }
 
 ip_ssl_lock() {
@@ -446,7 +448,7 @@ ip_ssl_recover() {
         return 1
     fi
     # Remove the journal from the recovery path before deleting any of its files.
-    if ! rm -f -- "$state/staging/fullchain.pem" "$state/staging/privkey.pem" ||
+    if ! rm -f -- "$state/pending-link" "$state/staging/fullchain.pem" "$state/staging/privkey.pem" ||
         ! mv -T -- "$pending" "$state/pending-cleanup"; then
         printf '无法分离 %s 处的 IP 证书日志\n' "$pending" >&2
         return 1
@@ -677,6 +679,12 @@ ip_ssl_write_runner() {
     return 1
 }
 
+# The renewal job runs the helpers it was written with, so an update has to rewrite it.
+ip_ssl_refresh_runner() {
+    local state="$1/.xui-ip-ssl"
+    [[ ! -f "$state/renew-v1" ]] || ip_ssl_write_runner "$state"
+}
+
 ip_ssl_issue_and_install() (
     local acme="$1" ipv4="$2" ipv6="$3" port="$4" dir="$5" reload="$6"
     if ! ip_ssl_ipv4 "$ipv4" || { [[ -n "$ipv6" ]] && ! ip_ssl_public_ipv6 "$ipv6"; }; then
@@ -779,7 +787,7 @@ before_show_menu() {
     show_menu
 }
 
-install() {
+install_panel() {
     bash <(curl -Ls https://raw.githubusercontent.com/kakbga/3x-ui/main/install-cn.sh)
     if [[ $? == 0 ]]; then
         if [[ $# == 0 ]]; then
@@ -790,7 +798,22 @@ install() {
     fi
 }
 
+# The image owns the panel files, so update.sh and install.sh must not replace them.
+refuse_update_in_docker_image() {
+    [[ "${XUI_IN_DOCKER:-}" == "true" ]] || return 1
+    LOGE "该面板基于 Docker 镜像运行，无法就地更新。"
+    LOGI "更新镜像并在主机上重新创建容器："
+    LOGI "  docker compose pull && docker compose up -d"
+    LOGI "或者，如果您是从仓库构建镜像的话："
+    LOGI "  git pull && docker compose up -d --build"
+    if [[ $# == 0 ]]; then
+        before_show_menu
+    fi
+    return 0
+}
+
 update() {
+    refuse_update_in_docker_image "$@" && return 1
     confirm "此功能会将 x-ui 的所有组件更新到最新版本，且不会丢失数据。是否继续？" "y"
     if [[ $? != 0 ]]; then
         LOGE "已取消"
@@ -807,6 +830,7 @@ update() {
 }
 
 update_dev() {
+    refuse_update_in_docker_image "$@" && return 1
     confirm "即将更新到最新开发版提交（滚动版本 dev-latest，不是稳定版），现有数据会保留。是否继续？" "y"
     if [[ $? != 0 ]]; then
         LOGE "已取消"
@@ -895,6 +919,7 @@ update_menu() {
 }
 
 legacy_version() {
+    refuse_update_in_docker_image "$@" && return 1
     echo -n "请输入面板版本号（例如 2.4.0）："
     read -r tag_version
 
@@ -945,6 +970,14 @@ uninstall() {
         rc-update del x-ui
         rm /etc/init.d/x-ui -f
     else
+        if [[ -e /etc/systemd/system/3x-ui-pg-maintenance.timer || -e /etc/systemd/system/3x-ui-pg-maintenance.service ]]; then
+            if [[ -f /usr/local/x-ui/scripts/install-postgres-maintenance.sh ]]; then
+                bash /usr/local/x-ui/scripts/install-postgres-maintenance.sh --uninstall || return 1
+            else
+                echo "在卸载 x-ui 之前，请先使用其主机安装程序移除 PostgreSQL 维护组件。" >&2
+                return 1
+            fi
+        fi
         systemctl stop x-ui
         systemctl disable x-ui
         rm ${xui_service}/x-ui.service -f
@@ -2487,10 +2520,6 @@ ssl_cert_issue_for_ip() {
         LOGE "端口无效，将使用默认端口 80。"
         WebPort=80
     fi
-    LOGI "将使用端口 ${WebPort} 为 IP ${server_ip} 申请证书"
-    if [[ "${WebPort}" -ne 80 ]]; then
-        LOGI "提醒：Let's Encrypt 仍通过外部 80 端口连接，请将其转发到 ${WebPort} 进行验证。"
-    fi
 
     while true; do
         if is_port_in_use "${WebPort}"; then
@@ -2514,6 +2543,11 @@ ssl_cert_issue_for_ip() {
             break
         fi
     done
+
+    LOGI "将使用端口 ${WebPort} 为 IP ${server_ip} 申请证书"
+    if [[ "${WebPort}" -ne 80 ]]; then
+        LOGI "提醒：Let's Encrypt 仍通过外部 80 端口连接，请将其转发到 ${WebPort} 进行验证。"
+    fi
 
     # Reload command - restarts panel after renewal
     local reloadCmd="systemctl restart x-ui 2>/dev/null || rc-service x-ui restart 2>/dev/null"
@@ -2963,7 +2997,7 @@ run_speedtest() {
     speedtest
 }
 
-run_librespeed() { 
+run_librespeed() {
     local nc=$'\033[0m'
     local ls_user="librespeed" # username
     local ls_bin="/usr/local/bin/librespeed-cli" # path to binary file
@@ -3009,31 +3043,35 @@ run_librespeed() {
 
                 local tmp release_json version asset url sums_url expected actual
                 local curl_opts=(--proto '=https' --tlsv1.2 -fsSL)
-                tmp=$(mktemp -d)
+                tmp=$(mktemp -d) || exit 1
                 trap 'rm -rf "$tmp"' EXIT
 
-                release_json=$(curl "${curl_opts[@]}" "https://api.github.com/repos/librespeed/speedtest-cli/releases/latest") # official github api
-                version=$(jq -r '.tag_name | ltrimstr("v")' <<<"$release_json")
+                release_json=$(curl "${curl_opts[@]}" "https://api.github.com/repos/librespeed/speedtest-cli/releases/latest") || exit 1 # official github api
+                version=$(jq -r '.tag_name | ltrimstr("v")' <<<"$release_json") || exit 1
+                if [[ -z "$version" || "$version" == "null" ]]; then
+                    echo -e "${red}LibreSpeed 版本元数据无效${nc}"
+                    exit 1
+                fi
                 asset="librespeed-cli_${version}_linux_${arch}.tar.gz"
 
-                url=$(jq -r --arg n "$asset" '.assets[] | select(.name==$n) | .browser_download_url' <<<"$release_json")
+                url=$(jq -r --arg n "$asset" '.assets[] | select(.name==$n) | .browser_download_url' <<<"$release_json") || exit 1
                 [ -n "$url" ] || { echo -e "${red}未找到名为 $asset 的发布资产${nc}"; exit 1; }
 
                 echo -e "${yellow}正在下载 $asset…${nc}"
-                curl "${curl_opts[@]}" -o "$tmp/$asset" "$url"
+                curl "${curl_opts[@]}" -o "$tmp/$asset" "$url" || exit 1
 
                 # checking hashsum, but it'll stil empty for else function 
-                sums_url=$(jq -r '[.assets[] | select(.name | test("checksum|sha256";"i"))][0].browser_download_url // empty' <<<"$release_json")
+                sums_url=$(jq -r '[.assets[] | select(.name | test("checksum|sha256";"i"))][0].browser_download_url // empty' <<<"$release_json") || exit 1
                 if [ -n "$sums_url" ]; then
-                    curl "${curl_opts[@]}" -o "$tmp/checksums" "$sums_url"
-                    expected=$(awk -v f="$asset" '$2==f || $2=="*" f {print $1}' "$tmp/checksums")
+                    curl "${curl_opts[@]}" -o "$tmp/checksums" "$sums_url" || exit 1
+                    expected=$(awk -v f="$asset" '$2==f || $2=="*" f {print $1}' "$tmp/checksums") || exit 1
                 else
-                    expected=$(jq -r --arg n "$asset" '.assets[] | select(.name==$n) | .digest // empty' <<<"$release_json")
+                    expected=$(jq -r --arg n "$asset" '.assets[] | select(.name==$n) | .digest // empty' <<<"$release_json") || exit 1
                     expected=${expected#sha256:}
                 fi
                 [ -n "$expected" ] || { echo -e "${red}没有可用的校验和，已中止。${nc}"; exit 1; }
 
-                actual=$(sha256sum "$tmp/$asset" | awk '{print $1}')
+                actual=$(sha256sum "$tmp/$asset" | awk '{print $1}') || exit 1
                 if [ "$actual" != "$expected" ]; then
                     echo -e "${red}校验和不匹配！\n 预期：$expected\n 实际：   $actual${nc}" #something is wrong with hashsum
                     exit 1
@@ -3041,9 +3079,9 @@ run_librespeed() {
                 echo -e "${green}校验和正常。${nc}" # all good with hashsum
 
                 # Extract only the binary; install root-owned so the service user can't modify it
-                tar -xzf "$tmp/$asset" -C "$tmp" librespeed-cli
-                install -o root -g root -m 0755 "$tmp/librespeed-cli" "$ls_bin" # very low privilage permissions
-                rm -f /usr/bin/librespeed-cli   
+                tar -xzf "$tmp/$asset" -C "$tmp" librespeed-cli || exit 1
+                command install -o root -g root -m 0755 "$tmp/librespeed-cli" "$ls_bin" || exit 1 # very low privilage permissions
+                rm -f /usr/bin/librespeed-cli || exit 1
             ) || { echo -e "${red}安装失败。${nc}"; return 1; } 
             launch=1
             ;;
@@ -4072,7 +4110,7 @@ pg_install_local() {
         opensuse-tumbleweed | opensuse-leap)
             zypper -q install -y postgresql-server postgresql-contrib >&2 || return 1
             if [[ ! -f /var/lib/pgsql/data/PG_VERSION ]]; then
-                install -d -o postgres -g postgres -m 700 /var/lib/pgsql/data >&2 || return 1
+                command install -d -o postgres -g postgres -m 700 /var/lib/pgsql/data >&2 || return 1
                 su - postgres -c "initdb -D /var/lib/pgsql/data" >&2 || return 1
             fi
             ;;
@@ -4268,7 +4306,7 @@ pg_upgrade_client() {
 pg_write_env() {
     local dsn="$1" envfile
     envfile="$(xui_env_file_path)"
-    install -d -m 755 "$(dirname "$envfile")"
+    command install -d -m 755 "$(dirname "$envfile")"
     touch "$envfile"
     sed -i '/^XUI_DB_TYPE=/d; /^XUI_DB_DSN=/d' "$envfile"
     {
@@ -4364,6 +4402,52 @@ migrate_to_postgres() {
     fi
 }
 
+pg_setup_auto_maintenance() {
+    if [[ $EUID -ne 0 ]]; then
+        LOGE "请以 root 用户身份运行此选项（sudo x-ui）。"
+        return 1
+    fi
+    if [[ ! -x "${xui_folder}/x-ui" ]]; then
+        LOGE "x-ui 未安装在 ${xui_folder}/x-ui 路径下。"
+        return 1
+    fi
+    local setup_script="${xui_folder}/scripts/install-postgres-maintenance.sh"
+    if [[ ! -f "$setup_script" ]]; then
+        local self_dir
+        self_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+        if [[ -f "${self_dir}/scripts/install-postgres-maintenance.sh" ]]; then
+            setup_script="${self_dir}/scripts/install-postgres-maintenance.sh"
+        else
+            LOGE "在 ${setup_script} 处未找到维护配置脚本。请先更新 x-ui。"
+            return 1
+        fi
+    fi
+
+    echo ""
+    echo -e "${green}=== PostgreSQL 自动维护设置 ===${plain}"
+    bash "$setup_script" --status || true
+    echo ""
+    echo -e "${yellow}此操作将为本地 PostgreSQL 16-18（Debian/Ubuntu 且使用 systemd）做好准备，以便进行可选操作${plain}"
+    echo -e "${yellow}自动对 public.clients 进行压缩：${plain}"
+    echo "  - 验证当前活动的本地 PostgreSQL 目标和受限所有者角色"
+    echo "  - 如果缺少，则从配置的 apt 源安装相应的 pg_repack（>=1.5.3）和 pgstattuple"
+    echo "  - 应用受限所有者模式授权、数据目录辅助程序以及最简化的 --x 遍历访问控制列表（ACL）"
+    echo "  - 注册无特权的 xui-pg-maintenance 运行程序，启用 1 分钟的 systemd 定时器，"
+    echo "    验证运行程序是否就绪，并启用自动维护（保留计划，默认时间为 03:00）"
+    echo -e "${yellow}在配置过程中不会强制执行压缩；计划的压缩操作仅在达到阈值时才会运行。${plain}"
+    echo ""
+    confirm "是否继续进行 PostgreSQL 自动维护设置？" "n" || return 0
+
+    if bash "$setup_script" --provision --enable-timer --enable-setting; then
+        echo ""
+        LOGI "已配置并启用了 PostgreSQL 自动维护功能。"
+        return 0
+    fi
+    echo ""
+    LOGE "PostgreSQL 自动维护配置未完成。请查看上面的错误信息；未强制执行任何不安全的更改。"
+    return 1
+}
+
 postgresql_menu() {
     echo -e "${green}\t1.${plain} ${green}安装${plain} PostgreSQL（服务端、客户端和 xui 数据库）"
     echo -e "${green}\t2.${plain} 迁移 SQLite ${green}->${plain} PostgreSQL"
@@ -4375,6 +4459,7 @@ postgresql_menu() {
     echo -e "${green}\t8.${plain} 查看 PostgreSQL 日志"
     echo -e "${green}\t9.${plain} 转换 SQLite ${green}.db <-> .dump${plain}"
     echo -e "${green}\t10.${plain} 安装/升级客户端工具（pg_dump/pg_restore）"
+    echo -e "${green}\t11.${plain} ${green}设置与启用${plain} 自动维护"
     echo -e "${green}\t0.${plain} 返回主菜单"
     read -rp "请选择： " choice
     case "$choice" in
@@ -4420,6 +4505,10 @@ postgresql_menu() {
         10)
             read -rp "所需 PostgreSQL 主版本（留空表示任意版本）：" pg_client_ver
             pg_upgrade_client "$pg_client_ver"
+            postgresql_menu
+            ;;
+        11)
+            pg_setup_auto_maintenance
             postgresql_menu
             ;;
         *)
@@ -4598,7 +4687,7 @@ show_menu() {
             exit 0
             ;;
         1)
-            check_uninstall && install
+            check_uninstall && install_panel
             ;;
         2)
             check_install && update
@@ -4725,6 +4814,9 @@ if [[ $# -gt 0 ]]; then
         "setup-fail2ban")
             setup_fail2ban_for_lifecycle "${2:-update}"
             ;;
+        "refresh-ip-ssl-job")
+            ip_ssl_refresh_runner /root/cert/ip
+            ;;
         "update")
             check_install 0 && update 0
             ;;
@@ -4735,7 +4827,7 @@ if [[ $# -gt 0 ]]; then
             check_install 0 && legacy_version 0
             ;;
         "install")
-            check_uninstall 0 && install 0
+            check_uninstall 0 && install_panel 0
             ;;
         "uninstall")
             check_install 0 && uninstall 0
