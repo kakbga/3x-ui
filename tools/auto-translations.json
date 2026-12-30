@@ -9,6 +9,7 @@
   "${red}GitHub API returned an unexpected x-ui version: ${tag_version}${plain}": "${red}GitHub API 返回了一个意外的 x-ui 版本：${tag_version}${plain}",
   "${red}Invalid LibreSpeed release metadata${nc}": "${red}LibreSpeed 版本元数据无效${nc}",
   "${yellow}No compaction is forced during setup; scheduled compaction runs only when thresholds are met.${plain}": "${yellow}在配置过程中不会强制执行压缩；计划的压缩操作仅在达到阈值时才会运行。${plain}",
+  "${yellow}The IP certificate renewal job could not be refreshed. Issue the certificate again from the SSL menu.${plain}": "${yellow}无法刷新 IP 证书续期任务。请从“SSL”菜单中重新签发该证书。${plain}",
   "${yellow}This prepares local PostgreSQL 16-18 (Debian/Ubuntu with systemd) for optional${plain}": "${yellow}这将为本地 PostgreSQL 16-18（Debian/Ubuntu，带 systemd）做好准备，以便进行可选操作${plain}",
   "${yellow}automatic public.clients compaction:${plain}": "${yellow}自动对 public.clients 进行压缩：${plain}",
   "Continue with PostgreSQL automatic maintenance setup?": "是否继续进行 PostgreSQL 自动维护设置？",
