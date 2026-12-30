@@ -176,8 +176,9 @@ type Remote struct {
 	// pushedFP holds the fingerprint of the last inbound wire payload successfully
 	// pushed, keyed by panel-side tag, so reconcile can skip re-sending an
 	// unchanged inbound. Guarded by mu; dropped with the Remote on node config change.
-	pushedFP               map[string]pushedInboundState
-	inboundRetries         map[string]inboundReconcileRetry
+	pushedFP map[string]pushedInboundState
+	// inboundRetries are the last two payloads refused under a tag: with a fallback that is refused, and without it.
+	inboundRetries         map[string][]inboundReconcileRetry
 	inboundRetryGeneration uint64
 	nextInboundReconcileID int
 	// supportsZstd and supportsProtobuf follow the latest validated capability response.
@@ -820,7 +821,7 @@ func (r *Remote) doScopedRequestWithLimit(ctx context.Context, method, path stri
 	env.configMark.Run = resp.Header.Get(wirecodec.ConfigRunHeader)
 	if !env.Success {
 		if inboundPush {
-			return nil, inboundConfigAPIError(method, path, env.Code, env.Msg)
+			return nil, inboundConfigAPIError(method, path, &env)
 		}
 		env.Msg = truncateNodeMessage(env.Msg)
 		return &env, &remoteAPIError{msg: env.Msg}
@@ -1073,7 +1074,10 @@ func (r *Remote) recordPushedInbound(ib *model.Inbound) {
 	state := stampPushedInbound(ib, r.node.Id)
 	r.mu.Lock()
 	r.pushedFP[ib.Tag] = state
-	delete(r.inboundRetries, ib.Tag)
+	// A refused fallback keeps its delay when the inbound arrives without it.
+	r.dropInboundRetries(func(tag string, retry inboundReconcileRetry) bool {
+		return tag == ib.Tag && (retry.overFallback == nil || retry.fingerprint == state.fingerprint)
+	})
 	r.mu.Unlock()
 }
 

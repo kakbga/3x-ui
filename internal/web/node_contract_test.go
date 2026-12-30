@@ -364,6 +364,16 @@ func TestMasterNodeContract(t *testing.T) {
 						t.Fatalf("node clients = %v, want c0,c1,c2", got)
 					}
 				}},
+				{"a refused push names the fallbacks that lead nowhere on the node", []string{"AddInbound"}, func() error {
+					ib := masterInbound("falls back", true)
+					ib.Tag, ib.Port = contractTag+"-host", ib.Port+9
+					ib.Settings = `{"clients":[],"decryption":"none","fallbacks":[{"dest":"www.example.com:443"},{"dest":9},{"dest":"/run/none.sock"}]}`
+					err := master.AddInbound(ctx, ib)
+					if refused, _ := errors.AsType[wirecodec.RefusedFallbacks](err); !slices.Equal(refused, []string{"9", "/run/none.sock"}) {
+						return fmt.Errorf("the refusal names %q: %w", []string(refused), err)
+					}
+					return nil
+				}, nil},
 				{"a push that names its changes leaves the rest, and the catalog tells of it", []string{"UpdateInbound", "ListInboundOptions", "CatalogConfigMark"}, func() error {
 					mark := func() (model.ConfigMark, error) {
 						_, err := master.ListInboundOptions(ctx)
@@ -693,10 +703,24 @@ func TestMasterNodeContract(t *testing.T) {
 					}
 					req.OperationID, req.Epoch, req.InboundID = uuid.NewString(), 8, 8
 					req.Role, req.Resource, req.KeepDisabled = "destination", "tag:move-contract", true
-					payload, err := json.Marshal(service.MoveStagePayload{Inbound: model.Inbound{
+					draft := model.Inbound{
 						Tag: "move-contract", Port: 51012, Protocol: model.VLESS,
 						Settings: "{\"clients\":[]}", StreamSettings: "{}", Sniffing: "{}",
-					}})
+					}
+					bound := draft
+					bound.StreamSettings = `{"security":"reality","realitySettings":{"target":"127.0.0.1:2053"}}`
+					stage, err := json.Marshal(service.MoveStagePayload{Inbound: bound})
+					if err != nil {
+						return err
+					}
+					sum := sha256.Sum256(stage)
+					check := req
+					check.Step, check.Stage, check.RequestDigest = "stage_destination", stage, hex.EncodeToString(sum[:])
+					check.SnapshotDigest = check.RequestDigest
+					if err := remote.CheckInboundMovePeer(ctx, check); !errors.Is(err, inboundmove.ErrHostBoundSetting) {
+						return fmt.Errorf("the answer to an inbound with a target on its own server: %w", err)
+					}
+					payload, err := json.Marshal(service.MoveStagePayload{Inbound: draft})
 					if err != nil {
 						return err
 					}
